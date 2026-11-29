@@ -425,11 +425,12 @@ function nm(pc){ return (FLATKEY.includes(song.key) ? FL : SH)[((pc%12)+12)%12];
 const QDISP = {'M7':'Δ7','mM7':'mΔ7','M9':'Δ9','dim7':'o7','m7♭5':'ø7','aug':'+'};
 const qd = q => QDISP[q] ?? q;
 function rnm(pc){ const d = DEG[rel(pc)]; return d[0]==='♭' ? FL[((pc%12)+12)%12] : d[0]==='♯' ? SH[((pc%12)+12)%12] : nm(pc); }
-function chordName(c){ if(!c) return ''; if (c.q===null) return c.pcs.map(nm).join('·'); return rnm(c.root)+qd(c.q)+(c.bass!=null&&c.bass!==c.root?'/'+rnm(c.bass):''); }
+function chordName(c){ if(!c) return ''; if (c.q===null) return c.pcs.map(nm).join('·'); return rnm(c.root)+qd(c.q)+(c.bass!=null&&c.bass!==c.root?'/'+rnm(c.bass):'')+lowTag(c, rnm); }
+function lowTag(c, f){ return c && c.low ? '[' + f(c.low.pc) + (c.low.oct != null ? c.low.oct : '') + ']' : ''; }
 function rel(pc){ return ((pc - song.key)%12+12)%12; }
 function cls(q){ if(q===null) return '?'; if(['m','m7','m6','madd9','mM7','m9'].includes(q)) return 'm'; if(['dim','m7♭5','dim7'].includes(q)) return 'dim'; if(q==='aug') return 'aug'; if(['sus4','sus2','7sus4'].includes(q)) return 'sus'; return 'M'; }
 function token(c){ if(!c||c.q===null) return '?'; return DEG[rel(c.root)] + ({M:'',m:'m',dim:'dim',aug:'aug',sus:'sus'})[cls(c.q)]; }
-function degName(c){ if(!c) return ''; if(c.q===null) return '（不明な和音）'; return DEG[rel(c.root)] + qd(c.q) + (c.bass!=null&&c.bass!==c.root?'/'+DEG[rel(c.bass)]:''); }
+function degName(c){ if(!c) return ''; if(c.q===null) return '（不明な和音）'; return DEG[rel(c.root)] + qd(c.q) + (c.bass!=null&&c.bass!==c.root?'/'+DEG[rel(c.bass)]:'')+lowTag(c, pc => DEG[rel(pc)]); }
 function fromToken(t){
   const m = t.match(/^([♭♯]?(?:VII|VI|IV|V|III|II|I))(m|dim|aug|sus)?$/); if(!m) return null;
   const r = DEG.indexOf(m[1]); const suf = m[2]||'';
@@ -485,7 +486,7 @@ function parseQual(rest){
 }
 function normIn(str){
   return str.replace(/[Ａ-Ｚａ-ｚ０-９]/g, c => String.fromCharCode(c.charCodeAt(0)-0xFEE0))
-    .replace(/♯|#|＃/g,'♯').replace(/♭/g,'♭').replace(/△/g,'Δ').replace(/／/g,'/')
+    .replace(/♯|#|＃/g,'♯').replace(/♭/g,'♭').replace(/△/g,'Δ').replace(/／/g,'/').replace(/［/g,'[').replace(/］/g,']')
     .replace(/Ⅰ/g,'I').replace(/Ⅱ/g,'II').replace(/Ⅲ/g,'III').replace(/Ⅳ/g,'IV').replace(/Ⅴ/g,'V').replace(/Ⅵ/g,'VI').replace(/Ⅶ/g,'VII')
     .replace(/ⅰ/g,'i').replace(/ⅱ/g,'ii').replace(/ⅲ/g,'iii').replace(/ⅳ/g,'iv').replace(/ⅴ/g,'v').replace(/ⅵ/g,'vi').replace(/ⅶ/g,'vii');
 }
@@ -494,6 +495,9 @@ const NASH = {1:[0,''],2:[2,'m'],3:[4,'m'],4:[5,''],5:[7,''],6:[9,'m'],7:[11,'di
 function parseOne(tok){
   // 戻り値: {c, how} または null
   let t = tok.trim(); if (!t) return null;
+  let lowPart = null;
+  const lb = t.match(/\[([^\]]*)\]$/);
+  if (lb){ lowPart = lb[1]; t = t.slice(0, lb.index); }
   let bassPart = null;
   const sl = t.lastIndexOf('/');
   if (sl > 0){ bassPart = t.slice(sl+1); t = t.slice(0, sl); }
@@ -525,6 +529,16 @@ function parseOne(tok){
     else return null;
     c.bass = b;
   }
+  if (lowPart != null){
+    // 転回形：[音名] または [音名＋オクターブ]（C3＝MIDI 48）で一番下の音を指定
+    let lm = lowPart.match(/^([A-G])([♯♭b]?)(\d)?$/), pc;
+    if (lm) pc = (SH.indexOf(lm[1]) + acc(lm[2]) + 12) % 12;
+    else if ((lm = lowPart.match(/^([♯♭b]?)(VII|VI|IV|V|III|II|I)(\d)?$/))){ pc = (song.key + ROM[lm[2]] + acc(lm[1]) + 12) % 12; lm = [0, 0, 0, lm[3]]; }
+    else return null;
+    if (!c.pcs.includes(pc)) return null;
+    c.low = {pc, oct: lm[3] != null ? +lm[3] : null};
+    how += '・転回形';
+  }
   return {c, how};
 }
 function splitTokens(str){
@@ -544,7 +558,14 @@ function parseSeq(str){
 }
 function voicing(c){
   if (!c) return [];
-  let r = 60 + c.root; if (r > 67) r -= 12;
+  // 基本形は根音を C3〜B3（MIDI 48〜59）に置き、上に積む
+  if (c.low && c.q !== null){
+    const lo = 12*((c.low.oct ?? 3)+1) + c.low.pc, out = [lo];
+    const rest = Q[c.q].map(i => (c.root+i)%12).filter((pc,k,a) => pc !== c.low.pc && a.indexOf(pc) === k);
+    rest.forEach(pc => { let p = lo + ((pc - lo) % 12 + 12) % 12; out.push(p); });
+    return out.sort((a,b) => a-b);
+  }
+  let r = 48 + c.root;
   if (c.q===null){ const out=[]; let last=r-1; for(const pc of c.pcs){ let p=57+((pc-57)%12+12)%12; while(p<=last) p+=12; out.push(p); last=p; } return out; }
   return Q[c.q].map(i => r + (i<Q[c.q][0]?i+12:i) + (i===2&&Q[c.q].length>3?12:0));
 }
@@ -767,10 +788,15 @@ function drum(tr, t, dest){
   if (tr==='hat') noise(t,0.045,dest,'highpass',7500,0.16);
   if (tr==='clap'){ [0,0.012,0.024].forEach(o => noise(t+o,0.09,dest,'bandpass',1300,0.3)); }
 }
+function bassNote(c){
+  // ベース：分数コードはその音、なければ一番下の音を C2〜B2 に。和音の最低音以上なら 1 オクターブ下げる
+  const lo = Math.min(...voicing(c)); let b = 36 + ((c.bass ?? (((lo % 12) + 12) % 12)) % 12);
+  while (b >= lo) b -= 12; return b;
+}
 function playChord(c, t, dur, dest){
   if (!c) return;
   voicing(c).forEach(p => tone(p, t, dur, dest, 'sawtooth', 0.035, 1400));
-  tone(36 + ((c.bass ?? c.root)%12), t, dur, dest, 'triangle', 0.16);
+  tone(bassNote(c), t, dur, dest, 'triangle', 0.16);
 }
 function audition(fn){ ac(); const g = AC.createGain(); g.gain.value = 0.8; g.connect(AC.destination); fn(AC.currentTime+0.02, g); }
 function scheduleStep(step, t){
@@ -913,7 +939,7 @@ function drawRoll(svg){
     if (p%12===0) g += `<line x1="0" x2="${w}" y1="${y+RH}" y2="${y+RH}" stroke="var(--line)"/>`;
   }
   const sl = slotLen();
-  if (ui.ghost) for (const sp of chordSpans()) for (const p of sp.notes) if (p>=LOW && p<=HIGH) g += `<rect x="${sp.s*STEP+1}" y="${(HIGH-p)*RH+2}" width="${sp.d*STEP-2}" height="${RH-4}" rx="2" fill="var(--ink)" opacity="0.07" pointer-events="none"/>`;
+  if (ui.ghost) for (const sp of chordSpans()) for (let p of sp.notes){ while (p < LOW) p += 12; if (p>HIGH) continue; g += `<rect x="${sp.s*STEP+1}" y="${(HIGH-p)*RH+2}" width="${sp.d*STEP-2}" height="${RH-4}" rx="2" fill="var(--ink)" opacity="0.07" pointer-events="none"/>`; }
   for (let i=0;i<=total();i++){ const bar = i%16===0, beat = i%4===0; if (!beat && STEP<16) continue;
     g += `<line x1="${i*STEP}" x2="${i*STEP}" y1="0" y2="${H}" stroke="${bar?'var(--sub)':'var(--line)'}" stroke-width="${bar?1.5:beat?1:0.5}" opacity="${bar?0.7:beat?1:0.5}"/>`; }
   for (let p=LOW;p<=HIGH;p++) if (p%12===0) g += `<text x="3" y="${(HIGH-p)*RH+RH/2+3.5}" font-size="9.5" fill="var(--sub)">C${p/12-1}</text>`;
@@ -1250,7 +1276,7 @@ function exAction(t){
 function abbrHTML(){
   const k = nm(song.key);
   const ex = (inp) => { const r = parseSeq(inp); return r.err ? '—' : r.list.map(o => o.keep ? '継続' : chordName(o.c)).join(' ') ; };
-  const rowsDeg = [['IIm','自由派の標準（大文字ローマ数字＋m）'],['ii','小文字＝マイナー'],['2','ナッシュビル方式（数字のみ）'],['♭VII','♭ は数字の前（b や Ⅶ の全角も可）'],['VIm7','ディグリー＋セブンス'],['IVΔ7','メジャーセブンスは Δ7'],['V/VII','分数コード（ベース指定）']];
+  const rowsDeg = [['IIm','自由派の標準（大文字ローマ数字＋m）'],['ii','小文字＝マイナー'],['2','ナッシュビル方式（数字のみ）'],['♭VII','♭ は数字の前（b や Ⅶ の全角も可）'],['VIm7','ディグリー＋セブンス'],['IVΔ7','メジャーセブンスは Δ7'],['V/VII','分数コード（ベース指定）'],['I[V]','転回形：[ ] の中に一番下の音（構成音）を書く'],['IVΔ7[III2]','オクターブ番号も付けられる（C3＝真ん中のドの 1 つ下）']];
   const rowsSym = [['7','ドミナントセブンス','C7'],['Δ7','メジャーセブンス','CΔ7（M7・maj7・△7 も可）'],['m7','マイナーセブンス','Cm7'],['o7','ディミニッシュセブンス','Co7（dim7・°7 も可）'],['ø7','ハーフディミニッシュ','Cø7（m7♭5・m7(-5)・m7-5 も可）'],['+','オーグメント','C+（aug も可）']];
   const rowsMore = [['m(-5)','ディミニッシュ三和音（IIm(-5) の形）','Cm(-5) → Cdim'],['sus4・7sus4','サスフォー','Csus4'],['6・m6','シックス','C6'],['add9・9・Δ9・m9','ナインス','Cadd9'],['mΔ7','マイナーメジャーセブンス','CmΔ7']];
   const tb = (head, body) => `<div class="tblw"><table class="abbr"><thead><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${body}</tbody></table></div>`;
@@ -1586,7 +1612,7 @@ function setChord(slot, c){ mutate(() => { song.chords[slot] = c; ui.sel = {type
 $('key').innerHTML = KEYN.map((k,i) => `<option value="${i}">${k}（平行調 ${(FLATKEY.includes(i)?FL:SH)[(i+9)%12]}m）</option>`).join('');
 $('key').onchange = e => mutate(() => {
   const nk = +e.target.value, d = ((nk - song.key + 6)%12+12)%12 - 6;
-  song.melody.forEach(n => n.p += d); song.chords = song.chords.map(c => c ? (c.q===null ? {root:(c.root+d+12)%12,q:null,pcs:c.pcs.map(x=>(x+d+12)%12)} : Object.assign(mk((c.root+d+12)%12, c.q), c.bass!=null?{bass:(c.bass+d+12)%12}:{})) : null);
+  song.melody.forEach(n => n.p += d); song.chords = song.chords.map(c => c ? (c.q===null ? {root:(c.root+d+12)%12,q:null,pcs:c.pcs.map(x=>(x+d+12)%12)} : Object.assign(mk((c.root+d+12)%12, c.q), c.bass!=null?{bass:(c.bass+d+12)%12}:{}, c.low?{low:{pc:(c.low.pc+d+12)%12, oct:c.low.oct}}:{})) : null);
   song.key = nk;
 });
 $('bpm').onchange = e => mutate(() => song.bpm = Math.max(40, Math.min(240, +e.target.value||112)));
@@ -1855,7 +1881,7 @@ function buildMidi(){
   const mpq = Math.round(60000000 / song.bpm);
   const meta = track('作曲アシスト', [[0,[0xFF,0x51,3, mpq>>16&255, mpq>>8&255, mpq&255],0],[0,[0xFF,0x58,4,4,2,24,8],0]]);
   const mel = []; song.melody.forEach(n => { mel.push([n.s*T16,[0x90,n.p,100],1]); mel.push([(n.s+n.d)*T16,[0x80,n.p,0],0]); });
-  const ch = [[0,[0xC1,4],0]]; chordSpans().forEach(sp => { const c = chordAt(sp.s); const ps = [...sp.notes, 36 + ((c.bass ?? c.root) % 12)];
+  const ch = [[0,[0xC1,4],0]]; chordSpans().forEach(sp => { const c = chordAt(sp.s); const ps = [...sp.notes, bassNote(c)];
     ps.forEach(p => { ch.push([sp.s*T16,[0x91,p,72],1]); ch.push([(sp.s+sp.d)*T16,[0x81,p,0],0]); }); });
   const dr = [], GM = {kick:36, snare:38, hat:42, clap:39};
   for (const tr of Object.keys(GM)) for (let i=0;i<total();i++) if (song.drums[tr][i]){ dr.push([i*T16,[0x99,GM[tr],tr==='hat'?70:100],1]); dr.push([i*T16+T16,[0x89,GM[tr],0],0]); }
