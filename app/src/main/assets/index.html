@@ -71,7 +71,14 @@ button.clr{color:var(--far)!important}
 .lane svg{display:block}
 .hidden{display:none!important}
 /* ruler */
-.ruler{height:26px;cursor:pointer}
+.ruler{height:26px;cursor:pointer;touch-action:none}
+.clipbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:2px 0 8px;font-size:12.5px}
+.clipbar input{width:62px}
+.clipbar .lbl{color:var(--sub)}
+.clipbar .cinfo{font-size:12px}
+.clipbar button[disabled]{opacity:.4;pointer-events:none}
+#rangeBand{position:absolute;top:0;pointer-events:none;background:color-mix(in srgb,var(--acc) 9%,transparent);border-left:2px solid var(--acc);border-right:2px solid var(--acc);z-index:3}
+@media (max-width:760px){ body:not(.hasRange) #clipBar{display:none} .clipbar{position:fixed;left:6px;right:6px;top:6px;z-index:45;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:6px 8px;box-shadow:0 6px 20px rgba(0,0,0,.18);font-size:11.5px;gap:4px} .clipbar input{width:48px} }
 /* drums */
 .drow{display:flex;height:var(--dh,22px)}
 .dcell{width:var(--step,20px);height:var(--dh,22px);border-right:1px solid var(--line);border-bottom:1px solid var(--line);cursor:pointer;display:grid;place-items:center}
@@ -271,6 +278,7 @@ body.touch #pop .hint-click{display:none}
       <div class="grp"><label>注記</label><div class="seg" id="annoT"><button data-k="check">チェック</button><button data-k="sug">提案</button></div></div>
       <div class="grp staff-only"><label>臨時記号</label><div class="seg" id="acc"><button data-a="auto">調号</button><button data-a="0">♮</button><button data-a="1">♯</button><button data-a="-1">♭</button></div></div>
     </div>
+    <div class="clipbar" id="clipBar"></div>
     <div class="tl" id="tl"><div class="rows" id="rows"></div></div>
     <p class="sample" id="sampleNote">最初の 8 小節はサンプルです（4-5-3-6 系の進行と 8 ビート）。自由に書き換えてください。</p>
     <p class="muted touch-only" style="margin:8px 6px 0 0">操作：空き場所をタップで音符を追加、音符をタップで選択し、下のボタンで音の上下（音階に沿う）・位置・長さ・削除。「⏎ 候補」で次の音の候補 1 位を追加。コードは枠をタップして入力。説明文をタップすると出典を表示します。「⚙ 設定」で BPM・キー・小節数などを変更できます。</p>
@@ -852,6 +860,85 @@ function clefSVG(top, h){
   return `<svg width="${LABW}" height="${h}" style="position:absolute;left:0;top:0;pointer-events:none">${g}</svg>`;
 }
 const headDiv = h => `<div class="phead" style="position:absolute;top:0;height:${h}px;width:2px;background:var(--D);display:none;z-index:2;pointer-events:none"></div>`;
+/* ============ 小節範囲のコピー・貼り付け ============ */
+const CLIP_STORE = 'compose-assist:clip', TRN = {rhythm:'リズム', chord:'コード', melody:'メロディ'};
+let clip = (() => { try { return JSON.parse(localStorage.getItem(CLIP_STORE)); } catch { return null; } })(), rdrag = null;
+ui.range = null; ui.clipT = {rhythm:true, chord:true, melody:true};
+function setRange(a, b){
+  if (a == null){ ui.range = null; ui.selBar = null; ui.playFrom = 0; return; }
+  a = Math.max(0, Math.min(song.bars-1, a)); b = Math.max(0, Math.min(song.bars-1, b ?? a)); if (a > b) [a, b] = [b, a];
+  ui.range = {a, b}; ui.selBar = a; ui.playFrom = a*BAR;
+}
+function wipe(s0, s1, T){
+  if (T.melody){ song.melody = song.melody.filter(n => !(n.s >= s0 && n.s < s1)); song.melody.forEach(n => { if (n.s < s0 && n.s + n.d > s0) n.d = s0 - n.s; }); }
+  if (T.chord){ const sl = slotLen(), i0 = s0/sl, i1 = s1/sl, after = i1 < nSlots() && !song.chords[i1] ? chordAt(s1) : null;
+    for (let i=i0;i<i1;i++) song.chords[i] = null; if (after) song.chords[i1] = after; }
+  if (T.rhythm) for (const tr in song.drums) for (let k=s0;k<s1;k++) song.drums[tr][k] = false;
+}
+function copyRange(cut){
+  const r = ui.range; if (!r) return; const s0 = r.a*BAR, s1 = (r.b+1)*BAR, T = {...ui.clipT};
+  if (!Object.values(T).some(Boolean)) return flashClip('対象（リズム・コード・メロディ）を 1 つ以上選んでください');
+  const c = {bars: r.b - r.a + 1, t: T};
+  if (T.chord){ c.chords = []; for (let i=0;i<nSlots();i++){ const s = i*slotLen(); if (s < s0 || s >= s1) continue; let ch = song.chords[i]; if (!ch && s === s0) ch = chordAt(s0); if (ch) c.chords.push({s: s - s0, c: JSON.parse(JSON.stringify(ch))}); } }
+  if (T.melody) c.melody = song.melody.filter(n => n.s >= s0 && n.s < s1).map(n => { const m = {...n, s: n.s - s0, d: Math.min(n.d, s1 - n.s)}; delete m.id; return m; });
+  if (T.rhythm){ c.drums = {}; for (const tr in song.drums){ c.drums[tr] = []; for (let k=s0;k<s1;k++) if (song.drums[tr][k]) c.drums[tr].push(k - s0); } }
+  clip = c; try { localStorage.setItem(CLIP_STORE, JSON.stringify(c)); } catch {}
+  const what = `${r.a+1}${r.b>r.a?`〜${r.b+1}`:''} 小節`;
+  if (cut){ mutate(() => { wipe(s0, s1, T); ui.sel = null; }); flashClip(what + 'を切り取りました'); } else flashClip(what + 'をコピーしました');
+}
+function clearRange(){ const r = ui.range; if (!r) return; const T = {...ui.clipT}; mutate(() => { wipe(r.a*BAR, (r.b+1)*BAR, T); ui.sel = null; }); flashClip(`${r.a+1}${r.b>r.a?`〜${r.b+1}`:''} 小節を消去しました`); }
+function pasteRange(){
+  if (!clip) return; const a = ui.range ? ui.range.a : (ui.selBar ?? 0), need = a + clip.bars;
+  let cut = false;
+  mutate(() => {
+    if (need > song.bars){ song.bars = Math.min(32, need); normalize(song); }
+    const end = Math.min(song.bars, need); cut = end < need;
+    const s0 = a*BAR, s1 = end*BAR, T = clip.t, sl = slotLen();
+    wipe(s0, s1, T);
+    if (T.chord){ const used = new Set(); (clip.chords||[]).forEach(o => { const s = s0 + o.s; if (s >= s1) return; const i = Math.floor(s/sl); if (used.has(i)) return; used.add(i); song.chords[i] = JSON.parse(JSON.stringify(o.c)); }); }
+    if (T.melody) (clip.melody||[]).forEach(n => { const s = s0 + n.s; if (s >= s1) return; song.melody.push({...n, id: newId(), s, d: Math.min(n.d, s1 - s)}); });
+    if (T.rhythm) for (const tr in (clip.drums||{})){ song.drums[tr] = song.drums[tr] || []; clip.drums[tr].forEach(k => { if (s0 + k < s1) song.drums[tr][s0 + k] = true; }); }
+    setRange(a, end - 1); ui.sel = null;
+  });
+  flashClip(`${a+1} 小節目から ${clip.bars} 小節分を貼り付けました` + (cut ? '（32 小節を超えた分は省略）' : ''));
+}
+function flashClip(msg){ ui.clipMsg = msg; clearTimeout(ui._cm); ui._cm = setTimeout(() => { ui.clipMsg = ''; renderClipBar(); }, 2500); renderClipBar(); }
+function renderClipBar(){
+  const el = $('clipBar'); if (!el) return; const r = ui.range, to = r ? r.a : (ui.selBar ?? 0);
+  const ae = document.activeElement; if (ae && el.contains(ae) && ae.tagName === 'INPUT') return;
+  el.innerHTML = `<span class="lbl">小節範囲</span><input type="number" id="rgA" min="1" max="${song.bars}" value="${r?r.a+1:''}" placeholder="開始"><span>〜</span><input type="number" id="rgB" min="1" max="${song.bars}" value="${r?r.b+1:''}" placeholder="終了">
+    <div class="seg">${Object.keys(TRN).map(k => `<button data-ct="${k}" class="${ui.clipT[k]?'on':''}" title="コピー・切り取り・消去の対象">${TRN[k]}</button>`).join('')}</div>
+    <button data-cp="copy" ${r?'':'disabled'} title="⌘C">コピー</button><button data-cp="cut" ${r?'':'disabled'} title="⌘X">切り取り</button><button data-cp="paste" ${clip?'':'disabled'} title="⌘V">貼り付け（${to+1} 小節目から）</button><button data-cp="del" ${r?'':'disabled'} title="Delete">消去</button>${r?'<button data-cp="none">選択解除</button>':''}
+    <span class="muted cinfo">${ui.clipMsg ? esc(ui.clipMsg) : clip ? `コピー中：${clip.bars} 小節（${Object.keys(TRN).filter(k => clip.t[k]).map(k => TRN[k]).join('・')}）` : '小節番号をドラッグ（⇧クリックで延長）して範囲を選べます'}</span>`;
+}
+function updateRangeBand(){
+  if (ui.range && ui.range.b >= song.bars) setRange(ui.range.a >= song.bars ? null : ui.range.a, song.bars - 1);
+  document.body.classList.toggle('hasRange', !!ui.range);
+  const rows = $('rows'); let el = $('rangeBand'); if (!rows) return;
+  if (!ui.range){ el?.remove(); return; }
+  if (!el){ el = document.createElement('div'); el.id = 'rangeBand'; rows.appendChild(el); }
+  el.style.left = (LABW + ui.range.a*BAR*STEP) + 'px'; el.style.width = ((ui.range.b - ui.range.a + 1)*BAR*STEP) + 'px'; el.style.height = rows.scrollHeight + 'px';
+}
+$('clipBar').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.ct){ ui.clipT[b.dataset.ct] = !ui.clipT[b.dataset.ct]; renderClipBar(); return; }
+  const k = b.dataset.cp; if (k === 'copy') copyRange(false); if (k === 'cut') copyRange(true); if (k === 'paste') pasteRange(); if (k === 'del') clearRange(); if (k === 'none'){ setRange(null); render(); } });
+$('clipBar').addEventListener('change', e => { if (!/^rg[AB]$/.test(e.target.id)) return; const A = parseInt($('rgA').value), B = parseInt($('rgB').value);
+  if (isNaN(A) && isNaN(B)) setRange(null);
+  else { let a = isNaN(A) ? B : A, z = isNaN(B) ? A : B; if (a > z){ if (e.target.id === 'rgA') z = a; else a = z; } setRange(a - 1, z - 1); }
+  render(); });
+$('clipBar').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); });
+const barAt = x => Math.max(0, Math.min(song.bars-1, Math.floor(x / (BAR*STEP))));
+$('rows').addEventListener('pointerdown', e => {
+  const ru = e.target.closest('#ruler'); if (!ru || e.button === 2) return;
+  const b = barAt(e.clientX - ru.getBoundingClientRect().left);
+  if (e.shiftKey && ui.range){ setRange(ui.rangeAnchor ?? ui.range.a, b); render(); return; }
+  rdrag = {b0: b, last: b, moved: false, was: !!ui.range && ui.range.a === b && ui.range.b === b}; ui.rangeAnchor = b;
+  setRange(b, b); ui.sel = null; $('rows').setPointerCapture(e.pointerId); updateRangeBand(); renderClipBar();
+});
+$('rows').addEventListener('pointermove', e => { if (!rdrag) return; const ru = $('ruler'); if (!ru) return; const b = barAt(e.clientX - ru.getBoundingClientRect().left);
+  if (b !== rdrag.last){ rdrag.last = b; rdrag.moved = rdrag.moved || b !== rdrag.b0; setRange(rdrag.b0, b); updateRangeBand(); renderClipBar(); } });
+$('rows').addEventListener('pointerup', () => { if (!rdrag) return; const d = rdrag; rdrag = null; if (!d.moved && d.was) setRange(null); render(); });
+
 /* ============ 全削除（2 回押しで実行） ============ */
 let clrArm = null;
 function clearPress(btn){
@@ -896,6 +983,7 @@ function render(){
     else if (ui.focusChord){ ui.focusChord = false; ci.focus(); ci.select(); }
     chordPreview();
   }
+  renderClipBar(); updateRangeBand();
 }
 function drumHTML(){
   const names = {kick:'キック',snare:'スネア',hat:'ハット',clap:'クラップ'};
@@ -1671,7 +1759,7 @@ $('rows').addEventListener('click', e => {
   const m = e.target.closest('[data-mute]'); if (m){ mutate(() => song.mute[m.dataset.mute] = !song.mute[m.dataset.mute]); return; }
   const d = e.target.closest('.dcell'); if (d){ const tr = d.dataset.tr, i = +d.dataset.i; mutate(() => song.drums[tr][i] = !song.drums[tr][i]); if (song.drums[tr][i]) audition((t,g)=>drum(tr,t,g)); return; }
   const cs = e.target.closest('.cslot'); if (cs){ ui.sel = {type:'chord', slot:+cs.dataset.slot}; ui.tab='assist'; ui.focusChord = true; render(); const c = song.chords[ui.sel.slot]; if (c) audition((t,g)=>playChord(c,t,0.6,g)); return; }
-  const ru = e.target.closest('#ruler'); if (ru){ const x = e.clientX - ru.getBoundingClientRect().left; const b = Math.floor(x/(BAR*STEP)); ui.selBar = ui.selBar===b ? null : b; ui.playFrom = ui.selBar==null?0:b*BAR; ui.sel = null; ui.tab='assist'; render(); }
+  const ru = e.target.closest('#ruler'); if (ru){ const x = e.clientX - ru.getBoundingClientRect().left; const b = Math.floor(x/(BAR*STEP)); /* 範囲選択は pointerdown 側で処理 */ }
 });
 function handleDown(e, allowDrag){
   const svg = e.target.closest('svg'); if (!svg) return;
@@ -1825,6 +1913,8 @@ window.addEventListener('scroll', () => pop.style.display='none', true);
 function onKey(e){
   if (e.target.matches && e.target.matches('input,textarea,select') || $('io').open) return;
   const mod = e.metaKey || e.ctrlKey;
+  if (mod && ['c','x','v'].includes(e.key.toLowerCase())){ const k = e.key.toLowerCase(); if (k === 'v' ? clip : ui.range){ e.preventDefault(); k === 'v' ? pasteRange() : copyRange(k === 'x'); return; } }
+  if ((e.key==='Delete'||e.key==='Backspace') && ui.range && !ui.sel){ e.preventDefault(); clearRange(); return; }
   if (mod && e.key.toLowerCase()==='z'){ e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
   if (e.key===' '){ e.preventDefault(); play(); return; }
   if (e.key==='Enter'){ const sg = suggestNotes(); if (ui.sel?.type==='chord'){ const c = song.chords[ui.sel.slot]; const l = suggestChords(c?ui.sel.slot:ui.sel.slot-1); if (l[0]) setChord(c?Math.min(ui.sel.slot+1,nSlots()-1):ui.sel.slot, l[0].chord); } else if (sg.list[0]) addNote(sg.list[0].p, sg.s, curDur()); e.preventDefault(); return; }
