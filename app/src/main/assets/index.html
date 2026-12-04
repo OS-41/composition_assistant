@@ -63,6 +63,9 @@ body.resizing{cursor:col-resize;user-select:none}body.resizing-v{cursor:row-resi
 .lab{position:sticky;left:0;z-index:3;width:var(--labw,76px);flex:none;background:var(--panel);border-right:1px solid var(--line);padding:6px 8px;font-size:12.5px;font-weight:700;display:flex;flex-direction:column;gap:3px}
 .lab small{font-weight:400;color:var(--sub);font-size:11.5px}
 .lab .mute{font-size:11px;padding:0 5px;min-height:22px;border-radius:5px;align-self:flex-start}
+.lab .clr{font-size:11px;padding:0 5px;min-height:22px;border-radius:5px;align-self:flex-start;margin-top:3px;color:var(--far);border-color:color-mix(in srgb,var(--far) 45%,var(--line))}
+.clr.arm{background:var(--far)!important;color:#fff!important;border-color:var(--far)!important}
+button.clr{color:var(--far)!important}
 .lab .mute.on{background:var(--D);border-color:var(--D)}
 .lane{position:relative;flex:none}
 .lane svg{display:block}
@@ -212,7 +215,7 @@ body.touch #pop .hint-click{display:none}
   .tlbox{padding:8px 0 calc(var(--sheetMin) + 80px) 6px}
   .sub-tools{margin:0 6px 8px 0;gap:6px 10px;font-size:12.5px}
   .tl{border-radius:10px 0 0 10px;border-right:none;margin-right:0}
-  .lab{padding:4px 5px;font-size:11.5px}.lab small{display:none}.lab .mute{font-size:9.5px;padding:0 3px;min-height:20px;white-space:nowrap;letter-spacing:-.04em}
+  .lab{padding:4px 5px;font-size:11.5px}.lab small{display:none}.lab .mute,.lab .clr{font-size:9.5px;padding:0 3px;min-height:20px;white-space:nowrap;letter-spacing:-.04em}
   .sample{margin-right:6px}
   aside{position:fixed!important;left:0;right:0;bottom:0;top:auto!important;height:var(--sheetH,55vh);max-height:none!important;min-height:0!important;z-index:30;border:none;border-top:1px solid var(--line);border-radius:16px 16px 0 0;box-shadow:0 -6px 24px rgba(0,0,0,.16);transform:translateY(calc(100% - var(--sheetMin)));transition:transform .22s;overflow:hidden;display:flex;flex-direction:column}
   body.sheet aside{transform:none}
@@ -250,6 +253,7 @@ body.touch #pop .hint-click{display:none}
   </div>
   <div class="grp">
     <button id="undo" title="元に戻す（⌘Z）">↶</button><button id="redo" title="やり直す（⇧⌘Z）">↷</button>
+    <button id="clrAll" class="clr" data-clr="all" title="メロディ・コード・リズムをすべて消す（2 回押しで実行、↶ で戻せます）">全削除</button>
     <button id="ioBtn" class="m-opt">保存・読込</button>
   </div>
 </header>
@@ -848,8 +852,22 @@ function clefSVG(top, h){
   return `<svg width="${LABW}" height="${h}" style="position:absolute;left:0;top:0;pointer-events:none">${g}</svg>`;
 }
 const headDiv = h => `<div class="phead" style="position:absolute;top:0;height:${h}px;width:2px;background:var(--D);display:none;z-index:2;pointer-events:none"></div>`;
+/* ============ 全削除（2 回押しで実行） ============ */
+let clrArm = null;
+function clearPress(btn){
+  const k = btn.dataset.clr;
+  if (clrArm?.k !== k){ disarmClear(); clrArm = {k, t: setTimeout(disarmClear, 3000)}; document.querySelectorAll(`[data-clr="${k}"]`).forEach(b => { b.classList.add('arm'); b.textContent = '本当に？'; }); return; }
+  disarmClear();
+  mutate(() => {
+    if (k === 'melody' || k === 'all') song.melody = [];
+    if (k === 'chord' || k === 'all') song.chords = song.chords.map(() => null);
+    if (k === 'rhythm' || k === 'all') for (const t in song.drums) song.drums[t] = [];
+    ui.sel = null;
+  });
+}
+function disarmClear(){ if (!clrArm) return; clearTimeout(clrArm.t); document.querySelectorAll(`[data-clr="${clrArm.k}"]`).forEach(b => { b.classList.remove('arm'); b.textContent = '全削除'; }); clrArm = null; }
 function row(id, label, sub, body, h, muteKey, extra='', rs=''){
-  return `<div class="row" id="${id}">${rs?`<div class="vrs" data-rs="${rs}" title="ドラッグで高さを変更（ダブルクリックで元に戻す）"></div>`:''}<div class="lab">${extra}${label}${sub?`<small>${sub}</small>`:''}${muteKey?`<button class="mute ${song.mute[muteKey]?'on':''}" data-mute="${muteKey}" title="ミュート">${song.mute[muteKey]?'ミュート中':'ミュート'}</button>`:''}</div><div class="lane" style="width:${W()}px;height:${h}px">${body}${headDiv(h)}</div></div>`;
+  return `<div class="row" id="${id}">${rs?`<div class="vrs" data-rs="${rs}" title="ドラッグで高さを変更（ダブルクリックで元に戻す）"></div>`:''}<div class="lab">${extra}${label}${sub?`<small>${sub}</small>`:''}${muteKey?`<button class="mute ${song.mute[muteKey]?'on':''}" data-mute="${muteKey}" title="ミュート">${song.mute[muteKey]?'ミュート中':'ミュート'}</button><button class="clr" data-clr="${muteKey}" title="${label}をすべて消す（2 回押しで実行、↶ で戻せます）">全削除</button>`:''}</div><div class="lane" style="width:${W()}px;height:${h}px">${body}${headDiv(h)}</div></div>`;
 }
 function render(){
   const tl = $('tl'), sx = tl.scrollLeft;
@@ -1632,7 +1650,7 @@ document.querySelectorAll('#acc button').forEach(b => b.onclick = () => { ui.acc
 $('dot').onclick = () => { ui.dot = !ui.dot; render(); };
 $('ghostBtn').onclick = () => { ui.ghost = !ui.ghost; render(); };
 $('loopBtn').onclick = () => { ui.loop = !ui.loop; renderControls(); };
-$('play').onclick = play; $('undo').onclick = undo; $('redo').onclick = redo;
+$('play').onclick = play; $('undo').onclick = undo; $('redo').onclick = redo; $('clrAll').onclick = () => clearPress($('clrAll'));
 document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => { ui.tab = b.dataset.t; renderSide(); });
 document.querySelectorAll('#annoT button').forEach(b => b.onclick = () => { ui.anno[b.dataset.k] = !ui.anno[b.dataset.k]; renderControls(); drawAnno(); });
 $('tl').addEventListener('scroll', () => { clearTimeout(ui._st); ui._st = setTimeout(drawAnno, 120); });
@@ -1649,6 +1667,7 @@ $('ioNew').onclick = () => { snap(); song = blankSong(8); ui.sel = null; changed
 let drag = null;
 $('rows').addEventListener('click', e => {
   if (e.target.closest('.cslot.editing')) return;
+  const cb = e.target.closest('[data-clr]'); if (cb){ clearPress(cb); return; }
   const m = e.target.closest('[data-mute]'); if (m){ mutate(() => song.mute[m.dataset.mute] = !song.mute[m.dataset.mute]); return; }
   const d = e.target.closest('.dcell'); if (d){ const tr = d.dataset.tr, i = +d.dataset.i; mutate(() => song.drums[tr][i] = !song.drums[tr][i]); if (song.drums[tr][i]) audition((t,g)=>drum(tr,t,g)); return; }
   const cs = e.target.closest('.cslot'); if (cs){ ui.sel = {type:'chord', slot:+cs.dataset.slot}; ui.tab='assist'; ui.focusChord = true; render(); const c = song.chords[ui.sel.slot]; if (c) audition((t,g)=>playChord(c,t,0.6,g)); return; }
