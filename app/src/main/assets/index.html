@@ -62,17 +62,6 @@ body.resizing{cursor:col-resize;user-select:none}body.resizing-v{cursor:row-resi
 .row:last-child{border-bottom:none}
 .lab{position:sticky;left:0;z-index:3;width:var(--labw,76px);flex:none;background:var(--panel);border-right:1px solid var(--line);padding:6px 8px;font-size:12.5px;font-weight:700;display:flex;flex-direction:column;gap:3px}
 .lab small{font-weight:400;color:var(--sub);font-size:11.5px}
-#followPanel{display:none;position:fixed;left:16px;bottom:16px;z-index:60;width:340px;max-height:46vh;overflow:auto;background:var(--panel);border:1.5px solid var(--acc);border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.2);padding:10px 12px;font-size:13px;line-height:1.5}
-#followPanel .fh{font-size:12.5px}
-#followPanel .fnow{margin:2px 0 4px}#followPanel .fnow .big{font-size:22px;font-weight:800}
-#followPanel .fsec{font-weight:700;font-size:12px;margin-top:6px;color:var(--acc)}
-#followPanel .fis{font-size:12.5px;padding-left:8px;border-left:3px solid var(--mid,#999);margin:2px 0}#followPanel .fis.hint{border-color:var(--far)}
-#followPanel .fcand{font-size:13px;padding:2px 0}#followPanel .fcand.hit{background:color-mix(in srgb,var(--acc) 10%,transparent);border-radius:6px;padding:2px 4px}
-#followPanel .fw{font-size:11.5px;color:var(--sub)}#followPanel .ok{color:var(--acc);font-size:11.5px;font-weight:700}
-#mel .nowNote{stroke:var(--ink);stroke-width:3px}
-body.following #anno{display:none}
-@media (min-width:761px){ #followPanel{position:relative;left:auto;bottom:auto;width:auto;max-height:none;margin:10px 14px 4px;box-shadow:none} }
-@media (max-width:760px){ #followPanel{left:8px;right:8px;width:auto;bottom:142px;max-height:32vh;font-size:12px;padding:8px 10px} #followPanel .fnow .big{font-size:18px} }
 .dnames{position:absolute;right:0;top:0;display:flex;flex-direction:column;border-left:1px solid var(--line)}
 .dnames span{height:var(--dh,17px);line-height:var(--dh,17px);font-size:9.5px;font-weight:600;color:var(--sub);padding:0 3px;text-align:right;letter-spacing:.02em}
 #r-drum .lab{padding-right:26px}
@@ -872,43 +861,22 @@ function stop(){
 }
 /* ============ 追従モード（再生中のみ：画面を再生位置に合わせ、いま鳴っている音のチェックと次の音の提案を出す） ============ */
 let fol = null;
-function followStart(){ fol = {key:null, issues: collectIssues()}; document.body.classList.add('following'); $('rows').querySelector('#anno')?.remove(); }
-function followEnd(){ if (!fol) return; fol = null; document.body.classList.remove('following'); const p = $('followPanel'); if (p) p.style.display = 'none'; $('rows').querySelectorAll('#mel .nowNote').forEach(e => e.classList.remove('nowNote')); drawAnno(); }
+function followStart(){ fol = {key:null, prevSel: ui.sel, noteId:null, slot:-1}; }
+function followEnd(){ if (!fol) return; const ps = fol.prevSel; fol = null; ui.sel = ps && (ps.type !== 'note' || song.melody.some(n => n.id === ps.id)) ? ps : null; render(); }
 function followStep(step){
   if (!fol) followStart();
   const tl = $('tl'), want = LABW + step*STEP - (tl.clientWidth - LABW)*0.3;
   if (Math.abs(tl.scrollLeft - want) > 1) tl.scrollLeft = Math.max(0, want);
-  const l = sorted(), cur = l.find(n => n.s <= step && step < n.s + n.d) || null, slot = Math.floor(step/slotLen()), ck = slotChordIdx(slot);
-  const key = (cur ? cur.id : 'r' + (l.filter(n => n.s <= step).pop()?.id ?? '-')) + ':' + ck;
+  const l = sorted(), cur = l.find(n => n.s <= step && step < n.s + n.d) || null, ck = slotChordIdx(Math.floor(step/slotLen()));
+  const key = (cur ? cur.id : 'r') + ':' + ck;
   if (key === fol.key) return; fol.key = key;
-  $('rows').querySelectorAll('#mel .nowNote').forEach(e => e.classList.remove('nowNote'));
-  if (cur) $('rows').querySelector(`#mel [data-id="${cur.id}"]`)?.classList.add('nowNote');
-  renderFollow(step, cur, ck);
-}
-function renderFollow(step, cur, ck){
-  let p = $('followPanel'); if (!p){ p = document.createElement('div'); p.id = 'followPanel'; }
-  if (MOBILE){ if (p.parentNode !== document.body) document.body.appendChild(p); }
-  else if (p.parentNode !== $('aside')){ $('aside').insertBefore(p, $('pane')); $('aside').scrollTop = 0; }
-  const c = ck >= 0 ? song.chords[ck] : null, l = sorted();
-  const pos = `${Math.floor(step/16)+1} 小節 ${Math.floor(step%16/4)+1} 拍`;
-  let h = `<div class="fh"><b>いま</b> <span class="muted">${pos}</span>${c ? ` ／ コード <b>${esc(chordName(c))}</b> <span class="muted">${esc(degName(c))}</span>` : ''}</div>`;
-  let prev, s;
-  if (cur){
-    const sh = shellOf(cur.p, chordAt(cur.s)), col = {ct:'var(--ct)',tn:'var(--tn)',s7:'var(--s7)'}[noteClass(cur)];
-    h += `<div class="fnow"><span class="big">${esc(pname(cur.p))}</span> <span>${KER[rel(cur.p)]}</span> <span style="color:${col}">${sh ? esc(sh.label) : ''}</span></div>`;
-    prev = cur; s = cur.s + cur.d;
-  } else {
-    h += `<div class="fnow muted">休符</div>`;
-    prev = l.filter(n => n.s <= step).pop() || null; const nx = l.find(n => n.s > step); s = nx ? nx.s : step + 1;
-  }
-  const iss = fol.issues.filter(it => it.jump && ((cur && it.jump.type === 'note' && it.jump.id === cur.id) || (it.jump.type === 'chord' && it.jump.slot === ck)));
-  h += `<div class="fsec">チェック</div>` + (iss.length ? iss.slice(0,3).map(it => `<div class="fis ${it.lvl}">${S_(it.src, esc(it.text.replace(/^[^：]*：/,'')))}</div>`).join('') : `<div class="muted">気になる点はありません</div>`);
-  const actual = l.find(n => n.s >= s && (!cur || n !== cur)) || null, sg = suggestNotesAt(prev, s);
-  h += `<div class="fsec">次の音の提案 <span class="muted">${s < total() ? `${Math.floor(s/16)+1} 小節 ${Math.floor(s%16/4)+1} 拍${s%4?'の裏':''}` : '曲の終わり'}</span></div>`;
-  h += sg.list.slice(0,3).map((o,i) => { const hit = actual && actual.s === s && actual.p === o.p; const w = o.why[0];
-    return `<div class="fcand ${hit?'hit':''}"><b>${esc(pname(o.p))}</b> <span class="muted">${KER[rel(o.p)]}</span>${hit?' <span class="ok">← 実際の次の音</span>':''}${w ? `<div class="fw">${w[1] ? S_(w[1], esc(w[0])) : esc(w[0])}</div>` : ''}</div>`; }).join('') || '<div class="muted">候補なし</div>';
-  if (actual && actual.s === s && !sg.list.slice(0,3).some(o => o.p === actual.p)) h += `<div class="muted" style="font-size:11.5px;margin-top:2px">実際の次の音は ${esc(pname(actual.p))}（${KER[rel(actual.p)]}）。候補の上位 3 つとは違う選び方です。</div>`;
-  p.innerHTML = h; p.style.display = 'block';
+  // 編集中と同じ表示：いま鳴っている音を選んだ状態にして、注記・サイドバー・候補の丸を描き直す（チェックはいまの音とコードの分だけ）
+  fol.noteId = cur ? cur.id : null; fol.slot = ck;
+  ui.sel = cur ? {type:'note', id: cur.id} : (ck >= 0 && ui.views.chord ? {type:'chord', slot: ck} : null);
+  if (ui.views.melody) ui.mview === 'roll' ? drawRoll($('mel')) : drawStaff($('mel'), 'melody');
+  $('rows').querySelectorAll('.cslot.sel').forEach(e => e.classList.remove('sel'));
+  if (ui.sel?.type === 'chord') $('rows').querySelector(`.cslot[data-slot="${ck}"]`)?.classList.add('sel');
+  renderSide(); drawAnno();
 }
 function setHead(step){ document.querySelectorAll('.phead').forEach(el => { el.style.display = step==null?'none':'block'; if (step!=null) el.style.left = (step*STEP)+'px'; }); }
 
@@ -1547,6 +1515,7 @@ function annoItems(){
   if (ui.anno.check){
     for (const it of collectIssues()){
       if (!it.jump) continue;
+      if (fol && !(it.jump.type==='note' ? it.jump.id===fol.noteId : it.jump.slot===fol.slot)) continue;
       let a = null;
       if (it.jump.type==='note'){ const el = rows.querySelector(`#mel [data-id="${it.jump.id}"]`); if (el) a = at(el); }
       else { const el = rows.querySelector(`.cslot[data-slot="${it.jump.slot}"] .nm`); if (el){ const r = el.getBoundingClientRect(); a = {x:r.left-R.left+6, y:r.bottom-R.top+8}; } }
@@ -1583,7 +1552,6 @@ function annoItems(){
 function drawAnno(){
   const rows = $('rows'); if (!rows) return;
   rows.querySelector('#anno')?.remove();
-  if (fol) return;
   if (drag || (!ui.anno.check && !ui.anno.sug)) return;
   const R = rows.getBoundingClientRect(), Wd = rows.scrollWidth, Hd = rows.scrollHeight;
   const layer = document.createElement('div'); layer.id = 'anno'; layer.style.width = Wd+'px'; layer.style.height = Hd+'px';
