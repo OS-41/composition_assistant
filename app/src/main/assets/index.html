@@ -62,6 +62,13 @@ body.resizing{cursor:col-resize;user-select:none}body.resizing-v{cursor:row-resi
 .row:last-child{border-bottom:none}
 .lab{position:sticky;left:0;z-index:3;width:var(--labw,76px);flex:none;background:var(--panel);border-right:1px solid var(--line);padding:6px 8px;font-size:12.5px;font-weight:700;display:flex;flex-direction:column;gap:3px}
 .lab small{font-weight:400;color:var(--sub);font-size:11.5px}
+.dnames{position:absolute;right:0;top:0;display:flex;flex-direction:column;border-left:1px solid var(--line)}
+.dnames span{height:var(--dh,17px);line-height:var(--dh,17px);font-size:9.5px;font-weight:600;color:var(--sub);padding:0 3px;text-align:right;letter-spacing:.02em}
+#r-drum .lab{padding-right:26px}
+#r-drum .lab .mute,#r-drum .lab .clr{white-space:nowrap;font-size:10px;padding:0 3px;letter-spacing:-.03em}
+#r-drum .lab small{font-size:10.5px}
+@media (max-width:760px){ #r-drum .lab{padding-right:22px} .dnames span{font-size:8px;padding:0 2px}
+  #r-drum .lab .mute,#r-drum .lab .clr{font-size:0!important;min-width:26px;padding:0} #r-drum .lab .mute::after{content:'🔇';font-size:11px} #r-drum .lab .clr::after{content:'🗑';font-size:11px} }
 .lab .mute{font-size:11px;padding:0 5px;min-height:22px;border-radius:5px;align-self:flex-start}
 .lab .clr{font-size:11px;padding:0 5px;min-height:22px;border-radius:5px;align-self:flex-start;margin-top:3px;color:var(--far);border-color:color-mix(in srgb,var(--far) 45%,var(--line))}
 .clr.arm{background:var(--far)!important;color:#fff!important;border-color:var(--far)!important}
@@ -393,8 +400,8 @@ const LOW = 55, HIGH = 86; // G3..D6
 const STORE = 'compose-assist:v1';
 const ui = {views:{rhythm:true,chord:true,melody:true}, mview:'roll', cview:'lane', dur:4, dot:false, acc:'auto', sel:null, tab:'assist', loop:true, anno:{check:true, sug:true}, ghost:true};
 const SZ_STORE = 'compose-assist:ui';
-const sz = Object.assign({sideW:440, dh:22, chH:64, rh:12, staffH:210}, (()=>{ try { return JSON.parse(localStorage.getItem(SZ_STORE))||{}; } catch { return {}; } })());
-const SZ_LIM = {sideW:[300,820], dh:[14,44], chH:[44,160], rh:[7,28], staffH:[170,420]};
+const sz = Object.assign({sideW:440, dh:17, chH:64, rh:12, staffH:210}, (()=>{ try { return JSON.parse(localStorage.getItem(SZ_STORE))||{}; } catch { return {}; } })());
+const SZ_LIM = {sideW:[300,820], dh:[12,44], chH:[44,160], rh:[7,28], staffH:[170,420]};
 function applySz(){ const r = document.documentElement.style; r.setProperty('--sideW', sz.sideW+'px'); r.setProperty('--dh', sz.dh+'px'); r.setProperty('--chH', sz.chH+'px'); }
 function saveSz(){ try { localStorage.setItem(SZ_STORE, JSON.stringify(sz)); } catch {} }
 applySz();
@@ -423,11 +430,16 @@ const PATTERNS = {
   onedrop:{n:'ワンドロップ風', kick:[], snare:[4,12], hat:[2,6,10,14], clap:[]},
   half:{n:'ハーフタイム', kick:[0,10], snare:[8], hat:[0,2,4,6,8,10,12,14], clap:[]},
 };
+/* ドラムの行（上から）。タム 3 つとクラッシュは 2026-12 に追加 */
+const DTR = ['kick','snare','hat','clap','tom1','tom2','ftom','crash'];
+const DAB = {kick:'BD',snare:'SD',hat:'HH',clap:'CP',tom1:'HT',tom2:'LT',ftom:'FT',crash:'CR'};
+const DNM = {kick:'キック',snare:'スネア',hat:'ハット',clap:'クラップ',tom1:'ハイタム',tom2:'ロータム',ftom:'フロアタム',crash:'クラッシュ'};
 function applyPattern(s, id, bar){
   const p = PATTERNS[id];
-  for (const tr of ['kick','snare','hat','clap']){
+  for (const tr of DTR){
+    s.drums[tr] = s.drums[tr] || [];
     for (let i=0;i<16;i++) s.drums[tr][bar*16+i] = false;
-    p[tr].forEach(i => s.drums[tr][bar*16+i] = true);
+    (p[tr]||[]).forEach(i => s.drums[tr][bar*16+i] = true);
   }
 }
 
@@ -772,7 +784,7 @@ function redo(){ if(!hist.r.length) return; hist.u.push(JSON.stringify(song)); s
 function normalize(s){
   const b = Math.max(1, Math.min(32, s.bars|0||8)); s.bars = b; s.rate = [1,2,4].includes(s.rate)?s.rate:1; s.phrase = [2,4,8].includes(+s.phrase)?+s.phrase:4;
   s.chords = Array.from({length:b*s.rate}, (_,i) => { const c = s.chords?.[i]; return c && Array.isArray(c.pcs) ? c : null; });
-  s.melody = (s.melody||[]).filter(n => n.s < b*BAR); s.drums = s.drums || {}; for (const t of ['kick','snare','hat','clap']) s.drums[t] = s.drums[t]||[];
+  s.melody = (s.melody||[]).filter(n => n.s < b*BAR); s.drums = s.drums || {}; for (const t of DTR) s.drums[t] = s.drums[t]||[];
   s.mute = s.mute || {}; s.key = ((s.key|0)%12+12)%12; s.center = s.center==='VIm'?'VIm':'I'; s.bpm = Math.max(40,Math.min(240,s.bpm|0||112));
   return s;
 }
@@ -799,6 +811,8 @@ function drum(tr, t, dest){
   if (tr==='snare'){ noise(t,0.16,dest,'bandpass',1800,0.45); tone(50,t,0.04,dest,'triangle',0.2); }
   if (tr==='hat') noise(t,0.045,dest,'highpass',7500,0.16);
   if (tr==='clap'){ [0,0.012,0.024].forEach(o => noise(t+o,0.09,dest,'bandpass',1300,0.3)); }
+  if (tr==='tom1' || tr==='tom2' || tr==='ftom'){ const f0 = {tom1:220, tom2:150, ftom:100}[tr], o=AC.createOscillator(), g=AC.createGain(); o.type='sine'; o.frequency.setValueAtTime(f0*1.35,t); o.frequency.exponentialRampToValueAtTime(f0,t+0.06); g.gain.setValueAtTime(0.7,t); g.gain.exponentialRampToValueAtTime(0.0001,t+0.42); o.connect(g); g.connect(dest); o.start(t); o.stop(t+0.45); noise(t,0.03,dest,'bandpass',f0*6,0.12); }
+  if (tr==='crash'){ noise(t,1.4,dest,'highpass',5200,0.22); noise(t,0.5,dest,'bandpass',3200,0.12); }
 }
 function bassNote(c){
   // ベース：分数コードはその音、なければ一番下の音を C2〜B2 に。和音の最低音以上なら 1 オクターブ下げる
@@ -813,7 +827,7 @@ function playChord(c, t, dur, dest){
 function audition(fn){ ac(); const g = AC.createGain(); g.gain.value = 0.8; g.connect(AC.destination); fn(AC.currentTime+0.02, g); }
 function scheduleStep(step, t){
   const sd = 60/song.bpm/4;
-  if (!song.mute.rhythm) for (const tr of ['kick','snare','hat','clap']) if (song.drums[tr][step]) drum(tr, t, master);
+  if (!song.mute.rhythm) for (const tr of DTR) if (song.drums[tr][step]) drum(tr, t, master);
   const sl = slotLen();
   if (!song.mute.chord && step % sl === 0){
     const i = step/sl, c = song.chords[i];
@@ -962,7 +976,7 @@ function render(){
   let html = '';
   let rh = ''; for (let b=0;b<song.bars;b++){ const ph = b % song.phrase === 0; rh += `<div style="position:absolute;left:${b*BAR*STEP}px;width:${BAR*STEP}px;top:0;height:26px;border-left:${ph?2:1}px solid ${ph?'var(--ink)':'var(--line)'};padding:3px 6px;font-size:12px;font-weight:${ph?700:400};color:${ph?'var(--ink)':'var(--sub)'}">${b+1}${ph?` <span style="font-weight:400;color:var(--sub)">フレーズ ${b/song.phrase+1}</span>`:''}</div>`; }
   html += row('r-ruler','小節','',`<div class="ruler" id="ruler">${rh}</div>`,26);
-  if (ui.views.rhythm) html += row('r-drum','リズム','クリックで切替', drumHTML(), sz.dh*4, 'rhythm', '', 'dh');
+  if (ui.views.rhythm) html += row('r-drum','リズム','クリックで切替', drumHTML(), sz.dh*DTR.length, 'rhythm', `<div class="dnames">${DTR.map(t => `<span title="${DNM[t]}">${DAB[t]}</span>`).join('')}</div>`, 'dh');
   if (ui.views.chord){
     html += row('r-chord','コード','クリックで選択', `<div class="clane ${song.rate===4?'r4':''}">${chordHTML()}</div>`, sz.chH, 'chord', '', 'chH');
     if (ui.cview==='staff') html += row('r-cstaff','コード譜','', `<svg id="cstaff" width="${W()}" height="170"></svg>`, 170, null, clefSVG(64,170));
@@ -986,9 +1000,9 @@ function render(){
   renderClipBar(); updateRangeBand();
 }
 function drumHTML(){
-  const names = {kick:'キック',snare:'スネア',hat:'ハット',clap:'クラップ'};
+  const names = DNM;
   let h = '';
-  for (const tr of ['kick','snare','hat','clap']){
+  for (const tr of DTR){
     h += `<div class="drow">`;
     for (let i=0;i<total();i++){ const c = i%16===15?'bar':i%4===3?'beat':''; const alt = Math.floor(i/4)%2?'alt':''; h += `<div class="dcell ${c} ${alt}" data-tr="${tr}" data-i="${i}" title="${names[tr]} ${Math.floor(i/16)+1}小節 ${Math.floor(i%16/4)+1}拍">${song.drums[tr][i]?'<i></i>':''}</div>`; }
     h += `</div>`;
@@ -1308,6 +1322,9 @@ Object.assign(SRC, {
   rag_fill:{site:'RAG MusicDTM', t:'ドラム打ち込みのコツ。フィルインの組み立て方', u:'https://www.ragnet.co.jp/drums-programming-fill-in', s:'短い基本パターン（ハイハットだけの「チキチーッ」など）を組み合わせて尺を伸ばす。強拍の前のスネアのゴーストノートで生演奏らしくなる。'},
   bax_fill:{site:'Bax Music（英語）', t:'Drum fills for beginners', u:'https://www.bax-shop.co.uk/drum-fills', s:'「ピックアップ」は 4 拍目だけの 1 拍のフィル。曲の始まりや A メロ→サビの切り替えの合図に使う控えめで人気のあるフィル。'},
   mradar_fill:{site:'MusicRadar（英語）', t:'Learn how drum fills work in 5 easy steps', u:'https://www.musicradar.com/tuition/tech/learn-how-drum-fills-work-in-5-easy-steps-639154', s:'バスドラムだけのフィル、スネアからタムを回るフィルなど。クラッシュはキックと一緒にスネアの強調として使われることが多い。'},
+  dn_fill:{site:'Deviant Noise（英語）', t:'Beginner drum fills', u:'https://deviantnoise.net/education/drums/beginner-drum-fills/', s:'「Around the World」は 8 分音符でスネアから順に 2 打ずつ叩き、フロアタムで終わる。キット全体を簡単に回れて聴き映えもするので、初心者に人気。16 分版もある。'},
+  drumeo_beats:{site:'Drumeo（英語）', t:'Famous drum beats', u:'https://www.drumeo.com/beat/?p=25692', s:'Gene Krupa が 1937 年に Benny Goodman 楽団で叩いた「Sing, Sing, Sing」のフロアタムのグルーヴは、よく知られたビートの中でも最も古いものの一つ。'},
+  mradar_intro:{site:'MusicRadar（英語）', t:'21 greatest drum intros', u:'https://www.musicradar.com/news/drums/21-greatest-drum-intros-604600', s:'Gene Krupa の「Sing, Sing, Sing」のイントロは、ビッグバンドのタムのパターンの典型として今も聴かれている。'},
   sb_rock:{site:'Soundbrenner（英語）', t:'Rock beat', u:'https://www.soundbrenner.com/blogs/articles/rock-beat', s:'キックが 1・3 拍目、スネアが 2・4 拍目、ハイハットが 8 分音符。3 拍目の裏などにキックを足す形も多い。'},
   omt_drum:{site:'Open Music Theory（英語）', t:'Drumbeats', u:'https://viva.pressbooks.pub/openmusictheory/chapter/drumbeats/', s:'標準的なロックビートは、1・3 拍目のキックと 2・4 拍目のスネア（バックビート）が交互に鳴り、8 分音符のハイハットが添えられる。'},
   em_ja:{site:'eMastered（日本語）', t:'最も一般的なドラム・グルーヴ', u:'https://emastered.com/ja/blog/basic-drum-beats', s:'シンプルな 8 分音符のグルーヴは多くのドラマーが最初に学ぶビートで、ポップス・ブルース・ロック・メタルなどのほとんどがこの形を使う。'},
@@ -1351,19 +1368,24 @@ const EX_RH = [
   {n:'ボサ・クラーヴェ 2-3（倍速）', srcs:['clave'], d:'ボサノヴァの典型。倍速にすると 2・4 拍目のスネアと重ならない。', kick:[0,8], snare:[4,12], hat:[], clap:[2,5,8,11,14]},
   {n:'ワンドロップ風', srcs:['beat'], d:'レゲエの形。1 拍目のキックを抜き、2・4 拍目のスネアを際立たせる。', kick:[], snare:[4,12], hat:[2,6,10,14], clap:[]},
   {n:'ハーフタイム風', srcs:['shuffle'], d:'キックとスネアのペースを半分にし、速いテンポでもゆったり聴かせる。（本来のハーフタイム・シャッフルは跳ねるリズムですが、跳ねない 16 分で表しています）', kick:[0,10], snare:[8], hat:[0,2,4,6,8,10,12,14], clap:[]},
+  {n:'8 ビート＋頭のクラッシュ', srcs:['mradar_fill','sb_rock'], d:'セクションの最初の小節は、1 拍目のハイハットをクラッシュに替えてキックと同時に鳴らす。サビの頭などの区切りをはっきりさせる。', kick:[0,8], snare:[4,12], hat:[2,4,6,8,10,12,14], crash:[0]},
+  {n:'フロアタムのビート（Sing, Sing, Sing 風）', srcs:['drumeo_beats','mradar_intro'], d:'ハイハットの代わりにフロアタムで刻む太いグルーヴ。Gene Krupa の「Sing, Sing, Sing」（1937）が有名。本来は跳ねる（スウィング）リズムなので、ここでは跳ねない 16 分の格子で近似しています。', kick:[0,4,8,12], ftom:[0,4,6,8,12,14]},
+  {n:'タムのビート（トライバル風）', srcs:['mradar_fill','drumeo_beats'], d:'ロータムとフロアタムを交互に使い、スネアの代わりにタムで拍を刻む形。（パターンは一例です）', kick:[0,8,10], tom2:[2,6,10,14], ftom:[0,4,8,12], snare:[12]},
 ];
-// フィルイン（1 小節。前半は 8 ビート、後半がフィル）。このアプリのドラムはキック・スネア・ハット・クラップの 4 つなので、タムの動きはスネアにまとめています
-const FG = (f, add) => { const g = {kick:[0,8], snare:[4,12], hat:[0,2,4,6,8,10,12,14], clap:[]}, o = {}; for (const t in g) o[t] = g[t].filter(k => k < f).concat(add[t] || []); return o; };
+// フィルイン（1 小節。前半は 8 ビート、後半がフィル）。入れると次の小節の 1 拍目にキックとクラッシュが入ります
+const FG = (f, add) => { const g = {kick:[0,8], snare:[4,12], hat:[0,2,4,6,8,10,12,14]}, o = {}; for (const t of DTR) o[t] = (g[t]||[]).filter(k => k < f).concat(add[t] || []); return o; };
 const EX_FILL = [
   {n:'4 拍目のピックアップ（1 拍）', len:'1 拍', srcs:['bax_fill','drumeo_fill','drumeo_rock'], d:'4 拍目だけ 16 分でスネアを刻む短いフィル。控えめで、A メロ→サビなどの切り替えの合図や曲の始まりに使う。', ...FG(12, {snare:[12,13,14,15]})},
   {n:'チキチーッ（ハイハットだけ）', len:'1 拍', srcs:['rag_fill'], d:'4 拍目をハイハットだけで「16 分・16 分・8 分」と刻む小さなフィル。ほかの短いパターンと組み合わせて尺を伸ばせる。', ...FG(12, {hat:[12,13,14]})},
-  {n:'Pat Boone Debby Boone', len:'2 拍', srcs:['drumeo_fill'], d:'「パット・ブーン・デビー・ブーン」と口で言えるリズム（3・3 と・4・4 e・4 と）。どのスタイルにも合う定番。', ...FG(8, {snare:[8,10,12,13,14], kick:[8]})},
-  {n:'8 分のビルドアップ', len:'2 拍', srcs:['emast_fill','drumeo_fill'], d:'後半 2 拍をスネアの 8 分で埋め、キックは 4 分で踏む。簡単で、新しいセクションに入る合図になる。（本来はスネアとフロアタムを行き来します）', ...FG(8, {snare:[8,10,12,14], kick:[8,12]})},
-  {n:'スネアとキックの交互', len:'2 拍', srcs:['drumeo_fill'], d:'スネアとキックを 8 分で交互に鳴らすロックのフィル。16 分で詰めることもある。', ...FG(8, {snare:[8,12], kick:[8,10,14]})},
-  {n:'モータウン・フィル', len:'2 拍', srcs:['ni_fill','drumeo_fill'], d:'3 拍目の裏と 4 拍目の裏の 2 打だけの軽いフィル。次の小節の頭はクラッシュとキックで締める。（本来はハイタム→ロータム。ここではスネアに置いています）', ...FG(8, {snare:[10,14], kick:[8]})},
-  {n:'16 分のロール（1 小節）', len:'1 小節', srcs:['g4m_fill','drumeo_fill','ni_fill'], d:'1 小節を 16 分音符 16 打で埋め、キックは 4 分。多くのフィルの土台になる形。（本来はスネア→タム 1→タム 2→フロアタムと 4 打ずつ回ります）', kick:[0,4,8,12], snare:[...Array(16).keys()], hat:[], clap:[]},
-  {n:'ハウスのスネアロール', len:'1 小節', srcs:['ni_fill'], d:'4 つ打ちのまま、スネアを 4 分→8 分→16 分と細かくして盛り上げる。ダンス系のブレイク明けの定番。', kick:[0,4,8,12], snare:[0,4,8,10,12,13,14,15], hat:[2,6], clap:[]},
   {n:'キックのフィル', len:'1 拍', srcs:['mradar_fill'], d:'4 拍目をバスドラムの 16 分で埋めるフィル。手はハイハットとスネアのまま。', ...FG(12, {kick:[12,13,14,15], snare:[12]})},
+  {n:'Pat Boone Debby Boone', len:'2 拍', srcs:['drumeo_fill'], d:'「パット・ブーン・デビー・ブーン」と口で言えるリズム（3・3 と・4・4 e・4 と）。どのスタイルにも合う定番。', ...FG(8, {snare:[8,10,12,13,14], kick:[8]})},
+  {n:'モータウン・フィル', len:'2 拍', srcs:['ni_fill','drumeo_fill'], d:'3 拍目の裏にハイタム、4 拍目の裏にロータムの 2 打だけの軽いフィル。次の小節の頭はクラッシュとキックで締める。', ...FG(8, {tom1:[10], tom2:[14], kick:[8]})},
+  {n:'8 分のビルドアップ', len:'2 拍', srcs:['emast_fill','drumeo_fill'], d:'後半 2 拍をスネアとフロアタムの 8 分で埋め（スネア・スネア・フロア・フロア）、キックは 4 分で踏む。簡単で、新しいセクションに入る合図になる。', ...FG(8, {snare:[8,10], ftom:[12,14], kick:[8,12]})},
+  {n:'スネアとキックの交互', len:'2 拍', srcs:['drumeo_fill'], d:'スネアとキックを 8 分で交互に鳴らすロックのフィル。16 分で詰めることもある。', ...FG(8, {snare:[8,12], kick:[8,10,14]})},
+  {n:'タムを高い順に回す（2 拍）', len:'2 拍', srcs:['mradar_fill','g4m_fill'], d:'スネア→ハイタム→ロータム→フロアタムと、16 分 2 打ずつ高い太鼓から低い太鼓へ回る。タムはグルーヴよりもフィルで使われることが多く、音程感のあるフレーズを作れる。', ...FG(8, {snare:[8,9], tom1:[10,11], tom2:[12,13], ftom:[14,15], kick:[8]})},
+  {n:'Around the World（8 分で一周）', len:'1 小節', srcs:['dn_fill'], d:'スネア・ハイタム・ロータム・フロアタムを 8 分 2 打ずつ、キット全体を一周する。キックは 4 分。初心者がよく最初に覚えるフィル。', kick:[0,4,8,12], snare:[0,2], tom1:[4,6], tom2:[8,10], ftom:[12,14]},
+  {n:'16 分のロール（1 小節）', len:'1 小節', srcs:['g4m_fill','drumeo_fill','ni_fill'], d:'スネア 4 打→ハイタム 4 打→ロータム 4 打→フロアタム 4 打と 1 小節を 16 分で埋め、キックは 4 分。多くのフィルの土台になる形（Drumeo の「dugga dugga」）。', kick:[0,4,8,12], snare:[0,1,2,3], tom1:[4,5,6,7], tom2:[8,9,10,11], ftom:[12,13,14,15]},
+  {n:'ハウスのスネアロール', len:'1 小節', srcs:['ni_fill'], d:'4 つ打ちのまま、スネアを 4 分→8 分→16 分と細かくして盛り上げる。ダンス系のブレイク明けの定番。', kick:[0,4,8,12], snare:[0,4,8,10,12,13,14,15], hat:[2,6]},
 ];
 function exChords(e){ return e.b.map(bar => bar.map(t => parseChord(t))); }
 function srcChips(list){ return list.slice(1).map(k => `<a class="src chip" href="${SRC[k].u}" target="_blank" rel="noopener" data-src="${k}">${esc(siteShort(k))} ↗</a>`).join(''); }
@@ -1375,13 +1397,17 @@ function exHTML(){
     h += `<p class="muted" style="margin-top:0">今のキー（${esc(nm(song.key))}）で表示しています。「入れる」で ${bar+1} 小節目から入ります（小節番号をクリックで開始位置を変更）。1 小節に 2 個ある進行は、必要なら 1 小節のコード数を自動で 2 個にします。説明文の出典は最初のサイト、ほかの出典は右のラベルから開けます。</p>`;
     h += EX_CH.map((e,i) => { const bs = exChords(e); return `<div class="exc"><div class="t">${esc(e.n)}</div><div class="dg">${esc(bs.map(b => b.map(degName).join(' ')).join(' | '))}</div><div class="cn">${esc(bs.map(b => b.map(chordName).join(' ')).join(' | '))}</div><p>${S_(e.srcs[0], esc(e.d))}<span class="muted" style="font-size:11.5px"> — ${esc(siteShort(e.srcs[0]))}</span> ${srcChips(e.srcs)}</p><div class="acts"><button data-exp="${i}">▶ 試聴</button><button data-exi="${i}">${bar+1} 小節目から入れる</button></div></div>`; }).join('');
   } else if (mode==='rhythm') {
-    h += `<p class="muted" style="margin-top:0">「入れる」は ${ui.selBar!=null?`${ui.selBar+1} 小節目だけ`:'全小節'}に適用します（小節番号をクリックで 1 小節に限定）。シャッフル（跳ねるリズム）は 16 分の格子で表せないため入っていません。</p>`;
-    const nmT = {kick:'キック',snare:'スネア',hat:'ハット',clap:'クラップ'};
-    h += EX_RH.map((e,i) => `<div class="exc"><div class="t">${esc(e.n)}</div>${['kick','snare','hat','clap'].filter(t=>e[t].length).map(t => `<div class="mg"><span>${nmT[t]}</span>${[...Array(16).keys()].map(k => `<i class="${e[t].includes(k)?'on':''} ${k%4===0?'b':''}"></i>`).join('')}</div>`).join('')}<p>${S_(e.srcs[0], esc(e.d))}<span class="muted" style="font-size:11.5px"> — ${esc(siteShort(e.srcs[0]))}</span> ${srcChips(e.srcs)}</p><div class="acts"><button data-erp="${i}">▶ 試聴</button><button data-eri="${i}">入れる</button></div></div>`).join('');
+    h += `<p class="muted" style="margin-top:0">「入れる」は ${ui.selBar!=null?`${ui.selBar+1} 小節目だけ`:'全小節'}に適用します（小節番号をクリックで 1 小節に限定）。シャッフル（跳ねるリズム）は 16 分の格子で表せないため入っていません。リズム欄左の略号は BD＝キック、SD＝スネア、HH＝ハイハット、CP＝クラップ、HT＝ハイタム、LT＝ロータム、FT＝フロアタム、CR＝クラッシュです。</p>`;
+    const nmT = DNM;
+    h += EX_RH.map((e,i) => `<div class="exc"><div class="t">${esc(e.n)}</div>${DTR.filter(t=>(e[t]||[]).length).map(t => `<div class="mg"><span>${nmT[t]}</span>${[...Array(16).keys()].map(k => `<i class="${e[t].includes(k)?'on':''} ${k%4===0?'b':''}"></i>`).join('')}</div>`).join('')}<p>${S_(e.srcs[0], esc(e.d))}<span class="muted" style="font-size:11.5px"> — ${esc(siteShort(e.srcs[0]))}</span> ${srcChips(e.srcs)}</p><div class="acts"><button data-erp="${i}">▶ 試聴</button><button data-eri="${i}">入れる</button></div></div>`).join('');
   } else {
-    const nmT = {kick:'キック',snare:'スネア',hat:'ハット',clap:'クラップ'}, ends = [...Array(song.bars).keys()].filter(b => (b+1) % song.phrase === 0);
-    h += `<p class="muted" style="margin-top:0">フィルインはセクションの変わり目の直前に入れる短い変化です。「入れる」は ${ui.selBar!=null?`${ui.selBar+1} 小節目`:`各フレーズの最後の小節（${ends.map(b => b+1).join('・') || 'なし'} 小節目）`}に入り、次の小節の 1 拍目にキックとクラップを足して締めます。このアプリのドラムには タム・シンバルがないので、タムの動きはスネアに置き換えています。試聴は「8 ビート → フィル → 次の 1 拍目」の順に鳴ります。</p>`;
-    h += EX_FILL.map((e,i) => `<div class="exc"><div class="t">${esc(e.n)} <span class="muted" style="font-weight:400;font-size:12px">${esc(e.len)}</span></div>${['kick','snare','hat','clap'].filter(t=>e[t].length).map(t => `<div class="mg"><span>${nmT[t]}</span>${[...Array(16).keys()].map(k => `<i class="${e[t].includes(k)?'on':''} ${k%4===0?'b':''}"></i>`).join('')}</div>`).join('')}<p>${S_(e.srcs[0], esc(e.d))}<span class="muted" style="font-size:11.5px"> — ${esc(siteShort(e.srcs[0]))}</span> ${srcChips(e.srcs)}</p><div class="acts"><button data-efp="${i}">▶ 試聴</button><button data-efi="${i}">入れる</button></div></div>`).join('');
+    const nmT = DNM, ends = [...Array(song.bars).keys()].filter(b => (b+1) % song.phrase === 0);
+    h += `<p class="muted" style="margin-top:0">フィルインはセクションの変わり目の直前に入れる短い変化です。「入れる」は ${ui.selBar!=null?`${ui.selBar+1} 小節目`:`各フレーズの最後の小節（${ends.map(b => b+1).join('・') || 'なし'} 小節目）`}に入り、次の小節の 1 拍目にキックとクラッシュを足して締めます。試聴は「8 ビート → フィル → 次の 1 拍目」の順に鳴ります。</p>`;
+    h += `<div class="card" style="font-size:13px;margin-bottom:10px"><b>タムとクラッシュの使い方</b><ul style="margin:6px 0 0;padding-left:18px">
+      <li>${S_('mradar_fill','タム（ハイ・ロー・フロア）はグルーヴよりフィルで使うことが多い。高い太鼓から低い太鼓へ回すと、音程の下がるフレーズになる。')}</li>
+      <li>${S_('mradar_fill','クラッシュはキックと一緒に鳴らし、フィルの後の 1 拍目やセクションの頭を強調する。')}${S_('ni_fill','モータウン・フィルも次の小節頭のクラッシュで締める。')}</li>
+      <li>${S_('drumeo_beats','フロアタムをハイハットの代わりに刻むと、Sing, Sing, Sing のような太いグルーヴになる（「リズム」の見本にあります）。')}</li></ul></div>`;
+    h += EX_FILL.map((e,i) => `<div class="exc"><div class="t">${esc(e.n)} <span class="muted" style="font-weight:400;font-size:12px">${esc(e.len)}</span></div>${DTR.filter(t=>(e[t]||[]).length).map(t => `<div class="mg"><span>${nmT[t]}</span>${[...Array(16).keys()].map(k => `<i class="${e[t].includes(k)?'on':''} ${k%4===0?'b':''}"></i>`).join('')}</div>`).join('')}<p>${S_(e.srcs[0], esc(e.d))}<span class="muted" style="font-size:11.5px"> — ${esc(siteShort(e.srcs[0]))}</span> ${srcChips(e.srcs)}</p><div class="acts"><button data-efp="${i}">▶ 試聴</button><button data-efi="${i}">入れる</button></div></div>`).join('');
   }
   return h;
 }
@@ -1398,13 +1424,13 @@ function exAction(t){
         for (let j=0;j<song.rate;j++) song.chords[bar*song.rate+j] = (j % per === 0) ? b[j/per] : null; });
       ui.sel = null;
     }); return true; }
-  if (d.erp){ const e = EX_RH[+d.erp], sd = 60/song.bpm/4; audition((t0,g) => { for (let rep=0; rep<2; rep++) for (const tr of ['kick','snare','hat','clap']) e[tr].forEach(k => drum(tr, t0 + (rep*16+k)*sd, g)); }); return true; }
-  if (d.efp){ const e = EX_FILL[+d.efp], g = EX_RH[0], sd = 60/song.bpm/4; audition((t0,a) => { for (const tr of ['kick','snare','hat','clap']){ g[tr].forEach(k => drum(tr, t0 + k*sd, a)); e[tr].forEach(k => drum(tr, t0 + (16+k)*sd, a)); } drum('kick', t0 + 32*sd, a); drum('clap', t0 + 32*sd, a); }); return true; }
+  if (d.erp){ const e = EX_RH[+d.erp], sd = 60/song.bpm/4; audition((t0,g) => { for (let rep=0; rep<2; rep++) for (const tr of DTR) (e[tr]||[]).forEach(k => drum(tr, t0 + (rep*16+k)*sd, g)); }); return true; }
+  if (d.efp){ const e = EX_FILL[+d.efp], g = EX_RH[0], sd = 60/song.bpm/4; audition((t0,a) => { for (const tr of DTR){ (g[tr]||[]).forEach(k => drum(tr, t0 + k*sd, a)); (e[tr]||[]).forEach(k => drum(tr, t0 + (16+k)*sd, a)); } drum('kick', t0 + 32*sd, a); drum('crash', t0 + 32*sd, a); }); return true; }
   if (d.efi){ const e = EX_FILL[+d.efi], bars = ui.selBar!=null ? [ui.selBar] : [...Array(song.bars).keys()].filter(b => (b+1) % song.phrase === 0);
-    mutate(() => { for (const b of bars){ for (const tr of ['kick','snare','hat','clap']){ song.drums[tr] = song.drums[tr] || []; for (let k=0;k<16;k++) song.drums[tr][b*16+k] = false; e[tr].forEach(k => song.drums[tr][b*16+k] = true); }
-      if (b + 1 < song.bars){ song.drums.kick[(b+1)*16] = true; song.drums.clap[(b+1)*16] = true; } } }); return true; }
+    mutate(() => { for (const b of bars){ for (const tr of DTR){ song.drums[tr] = song.drums[tr] || []; for (let k=0;k<16;k++) song.drums[tr][b*16+k] = false; (e[tr]||[]).forEach(k => song.drums[tr][b*16+k] = true); }
+      if (b + 1 < song.bars){ song.drums.kick[(b+1)*16] = true; song.drums.crash[(b+1)*16] = true; } } }); return true; }
   if (d.eri){ const e = EX_RH[+d.eri]; mutate(() => { const bars = ui.selBar!=null ? [ui.selBar] : [...Array(song.bars).keys()];
-    for (const b of bars) for (const tr of ['kick','snare','hat','clap']){ for (let k=0;k<16;k++) song.drums[tr][b*16+k] = false; e[tr].forEach(k => song.drums[tr][b*16+k] = true); } }); return true; }
+    for (const b of bars) for (const tr of DTR){ song.drums[tr] = song.drums[tr] || []; for (let k=0;k<16;k++) song.drums[tr][b*16+k] = false; (e[tr]||[]).forEach(k => song.drums[tr][b*16+k] = true); } }); return true; }
   return false;
 }
 /* ============ 略記法の表 ============ */
@@ -1619,7 +1645,7 @@ function genHTML(){
   if (!rg.rhythm) rgGenerate();
   const r = rg.rhythm, bar = rg.bar ?? ui.selBar ?? 0;
   const segB = (key, opts) => `<div class="seg">${opts.map(([v,l]) => `<button data-rg="${key}" data-v="${v}" class="${String(rg[key])===String(v)?'on':''}">${l}</button>`).join('')}</div>`;
-  const tg = [['melody','メロディ'],['tonic','主音の連打'],['kick','キック'],['snare','スネア'],['hat','ハット'],['clap','クラップ']];
+  const tg = [['melody','メロディ'],['tonic','主音の連打'],['kick','キック'],['snare','スネア'],['hat','ハット'],['clap','クラップ'],['tom1','ハイタム'],['tom2','ロータム'],['ftom','フロアタム'],['crash','クラッシュ']];
   const saved = rgSaved();
   return `<div class="gen-ui">
   <h2>ランダムリズム生成</h2>
@@ -1852,7 +1878,7 @@ $('rows').addEventListener('pointerup', () => { if (!drag) return; if (!drag.mov
 {
   let rs = null, raf = 0;
   const clamp = (k,v) => Math.max(SZ_LIM[k][0], Math.min(SZ_LIM[k][1], v));
-  const DEF = {sideW:440, dh:22, chH:64, rh:12, staffH:210};
+  const DEF = {sideW:440, dh:17, chH:64, rh:12, staffH:210};
   // レーンの高さ
   $('rows').addEventListener('pointerdown', e => {
     const h = e.target.closest('.vrs'); if (!h) return;
@@ -1869,7 +1895,7 @@ $('rows').addEventListener('pointerup', () => { if (!drag) return; if (!drag.mov
     if (!rs) return;
     const k = rs.k;
     if (k==='sideW') sz.sideW = clamp(k, rs.v0 - (e.clientX - rs.x0));
-    else { const per = k==='dh' ? 4 : k==='rh' ? (HIGH-LOW+1) : 1; sz[k] = clamp(k, Math.round(rs.v0 + (e.clientY - rs.y0)/per)); }
+    else { const per = k==='dh' ? DTR.length : k==='rh' ? (HIGH-LOW+1) : 1; sz[k] = clamp(k, Math.round(rs.v0 + (e.clientY - rs.y0)/per)); }
     applySz();
     if (k!=='sideW' && !raf) raf = requestAnimationFrame(() => { raf = 0; render(); });
   });
@@ -2021,7 +2047,7 @@ function buildMidi(){
   const mel = []; song.melody.forEach(n => { mel.push([n.s*T16,[0x90,n.p,100],1]); mel.push([(n.s+n.d)*T16,[0x80,n.p,0],0]); });
   const ch = [[0,[0xC1,4],0]]; chordSpans().forEach(sp => { const c = chordAt(sp.s); const ps = [...sp.notes, bassNote(c)];
     ps.forEach(p => { ch.push([sp.s*T16,[0x91,p,72],1]); ch.push([(sp.s+sp.d)*T16,[0x81,p,0],0]); }); });
-  const dr = [], GM = {kick:36, snare:38, hat:42, clap:39};
+  const dr = [], GM = {kick:36, snare:38, hat:42, clap:39, tom1:50, tom2:47, ftom:43, crash:49};
   for (const tr of Object.keys(GM)) for (let i=0;i<total();i++) if (song.drums[tr][i]){ dr.push([i*T16,[0x99,GM[tr],tr==='hat'?70:100],1]); dr.push([i*T16+T16,[0x89,GM[tr],0],0]); }
   const head = [0x4D,0x54,0x68,0x64, 0,0,0,6, 0,1, 0,4, 480>>8, 480&255];
   return new Uint8Array([...head, ...meta, ...track('メロディ', mel), ...track('コード', ch), ...track('リズム', dr)]);
