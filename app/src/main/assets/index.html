@@ -1300,6 +1300,14 @@ Object.assign(SRC, {
   w_and:{site:'Wikipedia（英語）', t:'Andalusian cadence', u:'https://en.wikipedia.org/wiki/Andalusian_cadence', s:'フラメンコ由来の、4 つのコードが順次下行する進行（短調で i–♭VII–♭VI–V）。終止という名前だが、実際には繰り返し（オスティナート）で使われることが多い。'},
   w_blues:{site:'Wikipedia（英語）', t:'Twelve-bar blues', u:'https://en.wikipedia.org/wiki/Twelve-bar_blues', s:'ポピュラー音楽で最も重要な進行の一つ。基本は I・IV・V で、全体にドミナントセブンスが使われることが多い。2 小節目を IV にする「クイック・チェンジ」も一般的。'},
   puget:{site:'Music Theory for the 21st-Century Classroom', t:'The 12-Bar Blues', u:'https://musictheory.pugetsound.edu/mt21c/TwelveBarBlues.html', s:'スウィング時代や初期ロックンロール（「Johnny B. Goode」「Hound Dog」など）でも使われた。1–4 小節 I、5–8 小節 IV IV I I、9–12 小節 V IV I I。'},
+  drumeo_fill:{site:'Drumeo（英語）', t:'7 Easy Drum Fills For Beginners', u:'https://www.drumeo.com/beat/beginner-drum-fills/', s:'8 分のビルドアップ、スネアとキックの交互、16 分音符のフィル、「Pat Boone Debby Boone」（3 と 4 e と）、モータウン・フィルなど、どのスタイルでも使える基本のフィル。4 拍目から始まる 16 分のスネアの短いフィルも定番。'},
+  drumeo_rock:{site:'Drumeo（英語）', t:'7 Easy Rock Drum Fills For Beginners', u:'https://www.drumeo.com/beat/common-rock-drum-fills/', s:'ロックでよく聴くフィルの長さは 1 小節・半小節・1 拍の 3 種類。ビートを叩き、フィルを入れ、またビートに戻る形で練習する。'},
+  g4m_fill:{site:'Gear4music（英語）', t:'8 Easy Drum Fills for Beginners', u:'https://www.gear4music.com/blog/drum-fills/', s:'16 分音符のフィルは 1 小節に 16 打を詰める。スネアで 4 打、タム 1、タム 2、フロアタムで 4 打ずつ。'},
+  emast_fill:{site:'eMastered（日本語訳）', t:'すべてのミュージシャンが知っておくべきドラム・フィル・パターン', u:'https://emastered.com/ja/blog/drum-fill-patterns', s:'8 分音符のビルドアップは簡単で、新しいセクションに入る合図に使える。フロアタムとスネアの 8 分にバスドラムの 4 分を合わせる形など。'},
+  ni_fill:{site:'Native Instruments（日本語）', t:'ドラムフィルの作り方', u:'https://www.native-instruments.com/ja/blogs/blog/drum-fills', s:'フィルは普通セクションの終わりに置き、フィルの間もグルーヴを保つ。ハウスのスネアロール、モータウン・フィル（6 番目と 8 番目の 8 分にタム、次の小節頭にクラッシュ）、16 分を並べたロック・フィルなど。'},
+  rag_fill:{site:'RAG MusicDTM', t:'ドラム打ち込みのコツ。フィルインの組み立て方', u:'https://www.ragnet.co.jp/drums-programming-fill-in', s:'短い基本パターン（ハイハットだけの「チキチーッ」など）を組み合わせて尺を伸ばす。強拍の前のスネアのゴーストノートで生演奏らしくなる。'},
+  bax_fill:{site:'Bax Music（英語）', t:'Drum fills for beginners', u:'https://www.bax-shop.co.uk/drum-fills', s:'「ピックアップ」は 4 拍目だけの 1 拍のフィル。曲の始まりや A メロ→サビの切り替えの合図に使う控えめで人気のあるフィル。'},
+  mradar_fill:{site:'MusicRadar（英語）', t:'Learn how drum fills work in 5 easy steps', u:'https://www.musicradar.com/tuition/tech/learn-how-drum-fills-work-in-5-easy-steps-639154', s:'バスドラムだけのフィル、スネアからタムを回るフィルなど。クラッシュはキックと一緒にスネアの強調として使われることが多い。'},
   sb_rock:{site:'Soundbrenner（英語）', t:'Rock beat', u:'https://www.soundbrenner.com/blogs/articles/rock-beat', s:'キックが 1・3 拍目、スネアが 2・4 拍目、ハイハットが 8 分音符。3 拍目の裏などにキックを足す形も多い。'},
   omt_drum:{site:'Open Music Theory（英語）', t:'Drumbeats', u:'https://viva.pressbooks.pub/openmusictheory/chapter/drumbeats/', s:'標準的なロックビートは、1・3 拍目のキックと 2・4 拍目のスネア（バックビート）が交互に鳴り、8 分音符のハイハットが添えられる。'},
   em_ja:{site:'eMastered（日本語）', t:'最も一般的なドラム・グルーヴ', u:'https://emastered.com/ja/blog/basic-drum-beats', s:'シンプルな 8 分音符のグルーヴは多くのドラマーが最初に学ぶビートで、ポップス・ブルース・ロック・メタルなどのほとんどがこの形を使う。'},
@@ -1344,19 +1352,36 @@ const EX_RH = [
   {n:'ワンドロップ風', srcs:['beat'], d:'レゲエの形。1 拍目のキックを抜き、2・4 拍目のスネアを際立たせる。', kick:[], snare:[4,12], hat:[2,6,10,14], clap:[]},
   {n:'ハーフタイム風', srcs:['shuffle'], d:'キックとスネアのペースを半分にし、速いテンポでもゆったり聴かせる。（本来のハーフタイム・シャッフルは跳ねるリズムですが、跳ねない 16 分で表しています）', kick:[0,10], snare:[8], hat:[0,2,4,6,8,10,12,14], clap:[]},
 ];
+// フィルイン（1 小節。前半は 8 ビート、後半がフィル）。このアプリのドラムはキック・スネア・ハット・クラップの 4 つなので、タムの動きはスネアにまとめています
+const FG = (f, add) => { const g = {kick:[0,8], snare:[4,12], hat:[0,2,4,6,8,10,12,14], clap:[]}, o = {}; for (const t in g) o[t] = g[t].filter(k => k < f).concat(add[t] || []); return o; };
+const EX_FILL = [
+  {n:'4 拍目のピックアップ（1 拍）', len:'1 拍', srcs:['bax_fill','drumeo_fill','drumeo_rock'], d:'4 拍目だけ 16 分でスネアを刻む短いフィル。控えめで、A メロ→サビなどの切り替えの合図や曲の始まりに使う。', ...FG(12, {snare:[12,13,14,15]})},
+  {n:'チキチーッ（ハイハットだけ）', len:'1 拍', srcs:['rag_fill'], d:'4 拍目をハイハットだけで「16 分・16 分・8 分」と刻む小さなフィル。ほかの短いパターンと組み合わせて尺を伸ばせる。', ...FG(12, {hat:[12,13,14]})},
+  {n:'Pat Boone Debby Boone', len:'2 拍', srcs:['drumeo_fill'], d:'「パット・ブーン・デビー・ブーン」と口で言えるリズム（3・3 と・4・4 e・4 と）。どのスタイルにも合う定番。', ...FG(8, {snare:[8,10,12,13,14], kick:[8]})},
+  {n:'8 分のビルドアップ', len:'2 拍', srcs:['emast_fill','drumeo_fill'], d:'後半 2 拍をスネアの 8 分で埋め、キックは 4 分で踏む。簡単で、新しいセクションに入る合図になる。（本来はスネアとフロアタムを行き来します）', ...FG(8, {snare:[8,10,12,14], kick:[8,12]})},
+  {n:'スネアとキックの交互', len:'2 拍', srcs:['drumeo_fill'], d:'スネアとキックを 8 分で交互に鳴らすロックのフィル。16 分で詰めることもある。', ...FG(8, {snare:[8,12], kick:[8,10,14]})},
+  {n:'モータウン・フィル', len:'2 拍', srcs:['ni_fill','drumeo_fill'], d:'3 拍目の裏と 4 拍目の裏の 2 打だけの軽いフィル。次の小節の頭はクラッシュとキックで締める。（本来はハイタム→ロータム。ここではスネアに置いています）', ...FG(8, {snare:[10,14], kick:[8]})},
+  {n:'16 分のロール（1 小節）', len:'1 小節', srcs:['g4m_fill','drumeo_fill','ni_fill'], d:'1 小節を 16 分音符 16 打で埋め、キックは 4 分。多くのフィルの土台になる形。（本来はスネア→タム 1→タム 2→フロアタムと 4 打ずつ回ります）', kick:[0,4,8,12], snare:[...Array(16).keys()], hat:[], clap:[]},
+  {n:'ハウスのスネアロール', len:'1 小節', srcs:['ni_fill'], d:'4 つ打ちのまま、スネアを 4 分→8 分→16 分と細かくして盛り上げる。ダンス系のブレイク明けの定番。', kick:[0,4,8,12], snare:[0,4,8,10,12,13,14,15], hat:[2,6], clap:[]},
+  {n:'キックのフィル', len:'1 拍', srcs:['mradar_fill'], d:'4 拍目をバスドラムの 16 分で埋めるフィル。手はハイハットとスネアのまま。', ...FG(12, {kick:[12,13,14,15], snare:[12]})},
+];
 function exChords(e){ return e.b.map(bar => bar.map(t => parseChord(t))); }
 function srcChips(list){ return list.slice(1).map(k => `<a class="src chip" href="${SRC[k].u}" target="_blank" rel="noopener" data-src="${k}">${esc(siteShort(k))} ↗</a>`).join(''); }
 function siteShort(k){ return (SRC[k].site || 'SoundQuest').replace(/（.*?）/g,''); }
 function exHTML(){
   const bar = ui.selBar ?? 0, mode = ui.exMode || 'chord';
-  let h = `<div class="exnav seg" style="display:inline-flex"><button data-exm="chord" class="${mode==='chord'?'on':''}">コード進行</button><button data-exm="rhythm" class="${mode==='rhythm'?'on':''}">リズム</button></div>`;
+  let h = `<div class="exnav seg" style="display:inline-flex"><button data-exm="chord" class="${mode==='chord'?'on':''}">コード進行</button><button data-exm="rhythm" class="${mode==='rhythm'?'on':''}">リズム</button><button data-exm="fill" class="${mode==='fill'?'on':''}">フィルイン</button></div>`;
   if (mode==='chord'){
     h += `<p class="muted" style="margin-top:0">今のキー（${esc(nm(song.key))}）で表示しています。「入れる」で ${bar+1} 小節目から入ります（小節番号をクリックで開始位置を変更）。1 小節に 2 個ある進行は、必要なら 1 小節のコード数を自動で 2 個にします。説明文の出典は最初のサイト、ほかの出典は右のラベルから開けます。</p>`;
     h += EX_CH.map((e,i) => { const bs = exChords(e); return `<div class="exc"><div class="t">${esc(e.n)}</div><div class="dg">${esc(bs.map(b => b.map(degName).join(' ')).join(' | '))}</div><div class="cn">${esc(bs.map(b => b.map(chordName).join(' ')).join(' | '))}</div><p>${S_(e.srcs[0], esc(e.d))}<span class="muted" style="font-size:11.5px"> — ${esc(siteShort(e.srcs[0]))}</span> ${srcChips(e.srcs)}</p><div class="acts"><button data-exp="${i}">▶ 試聴</button><button data-exi="${i}">${bar+1} 小節目から入れる</button></div></div>`; }).join('');
-  } else {
+  } else if (mode==='rhythm') {
     h += `<p class="muted" style="margin-top:0">「入れる」は ${ui.selBar!=null?`${ui.selBar+1} 小節目だけ`:'全小節'}に適用します（小節番号をクリックで 1 小節に限定）。シャッフル（跳ねるリズム）は 16 分の格子で表せないため入っていません。</p>`;
     const nmT = {kick:'キック',snare:'スネア',hat:'ハット',clap:'クラップ'};
     h += EX_RH.map((e,i) => `<div class="exc"><div class="t">${esc(e.n)}</div>${['kick','snare','hat','clap'].filter(t=>e[t].length).map(t => `<div class="mg"><span>${nmT[t]}</span>${[...Array(16).keys()].map(k => `<i class="${e[t].includes(k)?'on':''} ${k%4===0?'b':''}"></i>`).join('')}</div>`).join('')}<p>${S_(e.srcs[0], esc(e.d))}<span class="muted" style="font-size:11.5px"> — ${esc(siteShort(e.srcs[0]))}</span> ${srcChips(e.srcs)}</p><div class="acts"><button data-erp="${i}">▶ 試聴</button><button data-eri="${i}">入れる</button></div></div>`).join('');
+  } else {
+    const nmT = {kick:'キック',snare:'スネア',hat:'ハット',clap:'クラップ'}, ends = [...Array(song.bars).keys()].filter(b => (b+1) % song.phrase === 0);
+    h += `<p class="muted" style="margin-top:0">フィルインはセクションの変わり目の直前に入れる短い変化です。「入れる」は ${ui.selBar!=null?`${ui.selBar+1} 小節目`:`各フレーズの最後の小節（${ends.map(b => b+1).join('・') || 'なし'} 小節目）`}に入り、次の小節の 1 拍目にキックとクラップを足して締めます。このアプリのドラムには タム・シンバルがないので、タムの動きはスネアに置き換えています。試聴は「8 ビート → フィル → 次の 1 拍目」の順に鳴ります。</p>`;
+    h += EX_FILL.map((e,i) => `<div class="exc"><div class="t">${esc(e.n)} <span class="muted" style="font-weight:400;font-size:12px">${esc(e.len)}</span></div>${['kick','snare','hat','clap'].filter(t=>e[t].length).map(t => `<div class="mg"><span>${nmT[t]}</span>${[...Array(16).keys()].map(k => `<i class="${e[t].includes(k)?'on':''} ${k%4===0?'b':''}"></i>`).join('')}</div>`).join('')}<p>${S_(e.srcs[0], esc(e.d))}<span class="muted" style="font-size:11.5px"> — ${esc(siteShort(e.srcs[0]))}</span> ${srcChips(e.srcs)}</p><div class="acts"><button data-efp="${i}">▶ 試聴</button><button data-efi="${i}">入れる</button></div></div>`).join('');
   }
   return h;
 }
@@ -1374,6 +1399,10 @@ function exAction(t){
       ui.sel = null;
     }); return true; }
   if (d.erp){ const e = EX_RH[+d.erp], sd = 60/song.bpm/4; audition((t0,g) => { for (let rep=0; rep<2; rep++) for (const tr of ['kick','snare','hat','clap']) e[tr].forEach(k => drum(tr, t0 + (rep*16+k)*sd, g)); }); return true; }
+  if (d.efp){ const e = EX_FILL[+d.efp], g = EX_RH[0], sd = 60/song.bpm/4; audition((t0,a) => { for (const tr of ['kick','snare','hat','clap']){ g[tr].forEach(k => drum(tr, t0 + k*sd, a)); e[tr].forEach(k => drum(tr, t0 + (16+k)*sd, a)); } drum('kick', t0 + 32*sd, a); drum('clap', t0 + 32*sd, a); }); return true; }
+  if (d.efi){ const e = EX_FILL[+d.efi], bars = ui.selBar!=null ? [ui.selBar] : [...Array(song.bars).keys()].filter(b => (b+1) % song.phrase === 0);
+    mutate(() => { for (const b of bars){ for (const tr of ['kick','snare','hat','clap']){ song.drums[tr] = song.drums[tr] || []; for (let k=0;k<16;k++) song.drums[tr][b*16+k] = false; e[tr].forEach(k => song.drums[tr][b*16+k] = true); }
+      if (b + 1 < song.bars){ song.drums.kick[(b+1)*16] = true; song.drums.clap[(b+1)*16] = true; } } }); return true; }
   if (d.eri){ const e = EX_RH[+d.eri]; mutate(() => { const bars = ui.selBar!=null ? [ui.selBar] : [...Array(song.bars).keys()];
     for (const b of bars) for (const tr of ['kick','snare','hat','clap']){ for (let k=0;k<16;k++) song.drums[tr][b*16+k] = false; e[tr].forEach(k => song.drums[tr][b*16+k] = true); } }); return true; }
   return false;
