@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>作曲アシスト</title>
+<meta name="claude:search" content="作曲支援ツール。コード進行とメロディを打ち込み、音楽理論に基づく補助を受けながら作曲する。ピアノロール風の画面。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700&family=Noto+Music&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
@@ -336,6 +337,13 @@ const SRC = {
   nx5u:{t:'5度上行の用法',u:SQ+'chord/nexus-system/nx-5th-up',s:'機能を逆向きに巡るダイナミックな接続。6-3-4-1 や 6-4-1-5 が代表。V→IIm は逆行が大きく、終止を外した不安定さの表現になる。'},
   nx3d:{t:'3度下行の用法',u:SQ+'chord/nexus-system/nx-3rd-down',s:'共通音が 2 つあり落ち着いた接続。1-6-4-5 が典型。IIIm→I は最も扱いが難しく、ぬるっと終わる停滞感が出る。'},
   nx3u:{t:'3度上行の用法',u:SQ+'chord/nexus-system/nx-3rd-up-1',s:'ふわふわと落ち着かない柔らかな接続。I→IIIm は明るすぎる I→V の代案。推進力は弱く、山場には物足りない。'},
+  ttsub:{t:'トライトーン代理',u:SQ+'chord/chord-mv4/tritone-substitution/',s:'V7 を ♭II7 に変えても肝心の増 4 度（トライトーン）が残るので違和感が少ない。通称「裏コード」。♭IIΔ7 も同じ文脈で使える。'},
+  ttsub2:{t:'トライトーン代理の拡張①',u:SQ+'chord/chord-mv6/ttj-tritone-substitution/',s:'トライトーン代理は V7 に限らず二次ドミナントでもできる：II7→♭VI7、III7→♭VII7、VI7→♭III7、I7→♯IV7、VII7→IV7。'},
+  pdim:{t:'パッシング・ディミニッシュ',u:SQ+'chord/chord-mv4/passing-chord/',s:'ディミニッシュを全音差のコード間の“繋ぎ”として使い、流れをなめらかにする。二次ドミナントの根音を省いた形とも見られる。'},
+  tens:{t:'テンションコード ❶ 概念と表記法',u:SQ+'chord/chord-mv4/tension-chord-concept/',s:'7th を超えて積んだ 9th・11th・13th がテンション。11th は sus4 と同じ音だが、テンションは 3rd を残したまま「足す」。'},
+  alt:{t:'変化系のコードのまとめ',u:SQ+'chord/chord-mv3/summing-up-altered-chords/',s:'sus4（3rd が不在の吊り上がった緊張）、♯5（独特の奇妙な雰囲気）、m(♭5)（強い濁りの不安定な情緒）。V 上で使うものが多い。'},
+  slash1:{t:'スラッシュコード ❶ 転回形',u:SQ+'chord/chord-mv3/slash-chord-1/',s:'ルート以外のコードトーンをベースが担当するのが転回形。安定感を調整したり、なめらかに動くベースラインを作れる。'},
+  hybrid:{t:'スラッシュコード ❸ ハイブリッドコード',u:SQ+'chord/chord-mv3/slash-chord-3/',s:'上のコードにない音をベースが担当する形。IV/V や IIm7/V はベースで盛り上げつつ上で高揚感を抑える。'},
   sec:{t:'二次ドミナント',u:SQ+'chord/chord-mv2/secondary-dominant',s:'目標コードの 5 度上にドミナントセブンスを置いて強く導く。II7→V、III7→VIm、VI7→IIm が代表。'},
   pm:{t:'パラレル・マイナー ❶',u:SQ+'chord/chord-mv2/parallel-minor',s:'同主短調からの借用。IVm は哀愁、Vm は明暗の曖昧さ、Im は急な暗転、♭VII は浮遊感、♭VI は妖しさ。'},
   sync:{t:'シンコペーション',u:SQ+'rhythm/rhythm-mv1/syncopation',s:'重みの低い位置にアクセントを置き、予測を外して緊張を生む。落ち着いたパートは単純に、サビで増やすと対比が出る。基本の打点は一部残す。'},
@@ -358,7 +366,7 @@ const FLATKEY = [1,3,5,8,10];
 const DEG = ['I','♭II','II','♭III','III','IV','♯IV','V','♭VI','VI','♭VII','VII'];
 const KER = {0:'ⅰ',1:'♭ⅱ',2:'ⅱ',3:'♭ⅲ',4:'ⅲ',5:'ⅳ',6:'♯ⅳ',7:'ⅴ',8:'♭ⅵ',9:'ⅵ',10:'♭ⅶ',11:'ⅶ'};
 const MAJ = [0,2,4,5,7,9,11];
-const Q = {'':[0,4,7],'m':[0,3,7],'dim':[0,3,6],'aug':[0,4,8],'sus4':[0,5,7],'sus2':[0,2,7],'7':[0,4,7,10],'M7':[0,4,7,11],'m7':[0,3,7,10],'m7♭5':[0,3,6,10],'dim7':[0,3,6,9],'6':[0,4,7,9],'m6':[0,3,7,9],'add9':[0,4,7,2],'madd9':[0,3,7,2],'mM7':[0,3,7,11],'7sus4':[0,5,7,10],'9':[0,4,7,10,2],'M9':[0,4,7,11,2],'m9':[0,3,7,10,2]};
+const Q = {'':[0,4,7],'m':[0,3,7],'dim':[0,3,6],'aug':[0,4,8],'sus4':[0,5,7],'sus2':[0,2,7],'7':[0,4,7,10],'M7':[0,4,7,11],'m7':[0,3,7,10],'m7♭5':[0,3,6,10],'dim7':[0,3,6,9],'6':[0,4,7,9],'m6':[0,3,7,9],'add9':[0,4,7,2],'madd9':[0,3,7,2],'mM7':[0,3,7,11],'7sus4':[0,5,7,10],'9':[0,4,7,10,2],'M9':[0,4,7,11,2],'m9':[0,3,7,10,2],'7♭9':[0,4,7,10,1],'7♯9':[0,4,7,10,3],'7♯11':[0,4,7,10,6],'7♭13':[0,4,7,10,8],'7♭5':[0,4,6,10],'aug7':[0,4,8,10],'M7♯5':[0,4,8,11],'M7♯11':[0,4,7,11,6],'9sus4':[0,5,7,10,2],'11':[0,7,10,2,5],'m11':[0,3,7,10,2,5],'13':[0,4,7,10,2,9],'M13':[0,4,7,11,2,9],'69':[0,4,7,9,2],'m69':[0,3,7,9,2],'add11':[0,4,7,5],'madd11':[0,3,7,5],'m7add11':[0,3,7,10,5],'mM9':[0,3,7,11,2],'m7♯5':[0,3,8,10]};
 const KER_DESC = {
   0:['最も安定した中心音','終止・着地の音。フレーズの頂点に置くと到達感が出ます。','kern'],
   2:['中程度の傾性','上下どちらへも進みやすく、浮遊感や高揚感を作ります。ⅰ へ下行するのがやや自然。','kern'],
@@ -446,13 +454,13 @@ function applyPattern(s, id, bar){
 /* ============ コード関連 ============ */
 function mk(root, q){ return q===null||q===undefined ? null : {root, q, pcs:Q[q].map(i => (root+i)%12)}; }
 function nm(pc){ return (FLATKEY.includes(song.key) ? FL : SH)[((pc%12)+12)%12]; }
-const QDISP = {'M7':'Δ7','mM7':'mΔ7','M9':'Δ9','dim7':'o7','m7♭5':'ø7','aug':'+'};
+const QDISP = {'M7':'Δ7','mM7':'mΔ7','M9':'Δ9','dim7':'o7','m7♭5':'ø7','aug':'+','69':'6/9','m69':'m6/9','M7♯5':'Δ7♯5','M7♯11':'Δ7♯11','M13':'Δ13','mM9':'mΔ9','m7add11':'m7(11)','7♭9':'7(♭9)','7♯9':'7(♯9)','7♯11':'7(♯11)','7♭13':'7(♭13)','7♭5':'7(♭5)'};
 const qd = q => QDISP[q] ?? q;
 function rnm(pc){ const d = DEG[rel(pc)]; return d[0]==='♭' ? FL[((pc%12)+12)%12] : d[0]==='♯' ? SH[((pc%12)+12)%12] : nm(pc); }
 function chordName(c){ if(!c) return ''; if (c.q===null) return c.pcs.map(nm).join('·'); return rnm(c.root)+qd(c.q)+(c.bass!=null&&c.bass!==c.root?'/'+rnm(c.bass):'')+lowTag(c, rnm); }
 function lowTag(c, f){ return c && c.low ? '[' + f(c.low.pc) + (c.low.oct != null ? c.low.oct : '') + ']' : ''; }
 function rel(pc){ return ((pc - song.key)%12+12)%12; }
-function cls(q){ if(q===null) return '?'; if(['m','m7','m6','madd9','mM7','m9'].includes(q)) return 'm'; if(['dim','m7♭5','dim7'].includes(q)) return 'dim'; if(q==='aug') return 'aug'; if(['sus4','sus2','7sus4'].includes(q)) return 'sus'; return 'M'; }
+function cls(q){ if(q===null) return '?'; if(['m','m7','m6','madd9','mM7','m9','m11','m69','madd11','m7add11','mM9','m7♯5'].includes(q)) return 'm'; if(['dim','m7♭5','dim7'].includes(q)) return 'dim'; if(['aug','aug7','M7♯5'].includes(q)) return 'aug'; if(['sus4','sus2','7sus4','9sus4'].includes(q)) return 'sus'; return 'M'; }
 function token(c){ if(!c||c.q===null) return '?'; return DEG[rel(c.root)] + ({M:'',m:'m',dim:'dim',aug:'aug',sus:'sus'})[cls(c.q)]; }
 function degName(c){ if(!c) return ''; if(c.q===null) return '（不明な和音）'; return DEG[rel(c.root)] + qd(c.q) + (c.bass!=null&&c.bass!==c.root?'/'+DEG[rel(c.bass)]:'')+lowTag(c, pc => DEG[rel(pc)]); }
 function fromToken(t){
@@ -503,6 +511,11 @@ const QALIAS = [ // 長い順に照合
   ['madd9','madd9'],['m9','m9'],['m7','m7'],['m6','m6'],['min','m'],['m(-5)','dim'],['m(♭5)','dim'],['m-5','dim'],['m','m'],
   ['dim7','dim7'],['o7','dim7'],['°7','dim7'],['dim','dim'],['o','dim'],['°','dim'],
   ['aug','aug'],['+','aug'],['(♯5)','aug'],['7sus4','7sus4'],['sus4','sus4'],['sus2','sus2'],['sus','sus4'],
+  ['7(♭9)','7♭9'],['7♭9','7♭9'],['7(-9)','7♭9'],['7-9','7♭9'],['7(♯9)','7♯9'],['7♯9','7♯9'],['7(+9)','7♯9'],['7(♯11)','7♯11'],['7♯11','7♯11'],['7(+11)','7♯11'],
+  ['7(♭13)','7♭13'],['7♭13','7♭13'],['7(-13)','7♭13'],['7(♭5)','7♭5'],['7♭5','7♭5'],['7-5','7♭5'],['aug7','aug7'],['+7','aug7'],['7(♯5)','aug7'],['7♯5','aug7'],['7+5','aug7'],
+  ['M7(♯5)','M7♯5'],['M7♯5','M7♯5'],['Δ7♯5','M7♯5'],['augM7','M7♯5'],['M7(♯11)','M7♯11'],['M7♯11','M7♯11'],['Δ7♯11','M7♯11'],['Δ7(♯11)','M7♯11'],
+  ['9sus4','9sus4'],['m11','m11'],['11','11'],['maj13','M13'],['M13','M13'],['Δ13','M13'],['13','13'],['6/9','69'],['69','69'],['6(9)','69'],['m6/9','m69'],['m69','m69'],['m6(9)','m69'],
+  ['madd11','madd11'],['add11','add11'],['m7(11)','m7add11'],['m7add11','m7add11'],['mM9','mM9'],['mΔ9','mM9'],['m7(♯5)','m7♯5'],['m7♯5','m7♯5'],
   ['add9','add9'],['9','9'],['7','7'],['6','6'],['','']];
 function parseQual(rest){
   for (const [a,q] of QALIAS) if (rest === a) return q;
@@ -510,7 +523,7 @@ function parseQual(rest){
 }
 function normIn(str){
   return str.replace(/[Ａ-Ｚａ-ｚ０-９]/g, c => String.fromCharCode(c.charCodeAt(0)-0xFEE0))
-    .replace(/♯|#|＃/g,'♯').replace(/♭/g,'♭').replace(/△/g,'Δ').replace(/／/g,'/').replace(/［/g,'[').replace(/］/g,']')
+    .replace(/♯|#|＃/g,'♯').replace(/♭/g,'♭').replace(/△/g,'Δ').replace(/／/g,'/').replace(/6\/9/g,'69').replace(/［/g,'[').replace(/］/g,']')
     .replace(/Ⅰ/g,'I').replace(/Ⅱ/g,'II').replace(/Ⅲ/g,'III').replace(/Ⅳ/g,'IV').replace(/Ⅴ/g,'V').replace(/Ⅵ/g,'VI').replace(/Ⅶ/g,'VII')
     .replace(/ⅰ/g,'i').replace(/ⅱ/g,'ii').replace(/ⅲ/g,'iii').replace(/ⅳ/g,'iv').replace(/ⅴ/g,'v').replace(/ⅵ/g,'vi').replace(/ⅶ/g,'vii');
 }
@@ -651,7 +664,7 @@ const PROGS = [
 const CAND_TOK = ['I','IIm','IIIm','IV','V','VIm','VIIdim','IVm','♭VII','♭VI','Vm','III','II','VI','Im'];
 const BORROW = ['IVm','♭VII','♭VI','Vm','Im'];
 
-function suggestChords(slot){
+function baseSuggest(slot){
   const hist = prevChords(slot, 3);
   const prev = hist[hist.length-1] || null;
   const htok = hist.map(token);
@@ -687,7 +700,70 @@ function suggestChords(slot){
     if (pt==='IV') add('I',1.0,['フレーズの終わり：IV→I は柔らかい変格終止','cad']);
     if (pt!=='V') add('V',0.6,['フレーズの終わりを V で止める半終止：次のパートへ送る','cad']);
   }
-  return [...res.values()].filter(o=>o.sc>0).sort((a,b)=>b.sc-a.sc).slice(0,7).map(o => ({...o, chord: fromToken(o.tok)}));
+  return {res, prev};
+}
+/* ============ 次のコード候補（拡張）：テンション・sus・aug・dim・キー外ルート・転回形・ハイブリッドまで含めて採点し、多すぎるぶんはランダムに選ぶ ============ */
+const QPOOL = ['','m','dim','aug','sus4','sus2','7','M7','m7','m7♭5','dim7','6','m6','add9','madd9','mM7','7sus4','9','M9','m9','7♭9','7♯9','7♯11','7♭13','7♭5','aug7','M7♯5','M7♯11','9sus4','11','m11','13','M13','69','m69','add11','madd11','m7add11','mM9','m7♯5'];
+const QCX = q => ['','m'].includes(q) ? 0 : ['dim','aug','sus4','sus2','7','M7','m7','6','m6','add9','madd9'].includes(q) ? 1 : ['m7♭5','dim7','mM7','7sus4','9','M9','m9','69','m69','add11','madd11','m7add11','aug7'].includes(q) ? 2 : 3;
+const DOMQ = ['7','9','13','7♭9','7♯9','7♯11','7♭13','7♭5','aug7','7sus4','9sus4'];
+const DIA_ROOT = {0:'I',2:'IIm',4:'IIIm',5:'IV',7:'V',9:'VIm'};
+function hashStr(t){ let h = 2166136261; for (let i=0;i<t.length;i++){ h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+function rng32(a){ return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function scoreChordCand(c, prev, base){
+  const tok = token(c), b = base.get(tok), r = rel(c.root), why = [];
+  let sc = b ? b.sc : (prev ? NX[nexus(prev, c)][3]*0.45 : 0.1);
+  if (b) why.push(...b.why.slice(0,2)); else if (prev){ const nx = nexus(prev, c); why.push([`${NX[nx][0]}（${nx}）：${NX[nx][1]}`, NX[nx][2]]); }
+  const out = c.pcs.filter(p => !inKey(p)).length;
+  sc = (sc > 0 ? sc*Math.pow(0.82, out)*Math.pow(0.92, QCX(c.q)) : sc) - out*0.2 - QCX(c.q)*0.12;
+  const deg = t => DEG[((t%12)+12)%12];
+  if (DOMQ.includes(c.q)){
+    const tgt = (r + 5) % 12, tgt2 = (r + 11) % 12;
+    if (r === 7){ sc += 0.35; why.unshift(['V のドミナントセブンス系：I（VIm）へ強く解決', 'sev']); }
+    else if (DIA_ROOT[tgt] && ![0,7].includes(r) || r === 0 && c.q !== '7sus4'){ sc += 0.55; why.unshift([`二次ドミナント：${DIA_ROOT[tgt] || 'IV'} へ 5 度下で強く導く`, 'sec']); }
+    else if (DIA_ROOT[tgt2] && [1,3,6,8,10].includes(r)){ sc += 0.45; why.unshift([`裏コード（トライトーン代理）：半音下の ${DIA_ROOT[tgt2]} へ着地`, r === 1 ? 'ttsub' : 'ttsub2']); }
+    if (['7♭9','7♯9','7♯11','7♭13','7♭5','aug7'].includes(c.q)) why.push(['オルタード・テンション：解決先への緊張をさらに強める', 'tens']);
+    if (['7sus4','9sus4'].includes(c.q)) why.push(['sus4：3rd を吊り上げて解決を先送りする', 'alt']);
+  } else if (c.q === 'dim7' || c.q === 'dim'){
+    const pr = prev ? rel(prev.root) : null;
+    if (DIA_ROOT[(r+1)%12] && pr !== null && (pr+1)%12 === r){ sc += 0.9; why.unshift([`パッシング・ディミニッシュ：${deg(pr)}→${deg(r)}→${deg(r+1)} とベースが半音ずつ上がる繋ぎ`, 'pdim']); }
+    else if (DIA_ROOT[(r+1)%12]){ sc += 0.25; why.unshift([`${deg(r+1)} の半音下のディミニッシュ：次へなめらかにつなぐ`, 'pdim']); }
+  } else if (['sus4','sus2'].includes(c.q)){ if ([0,7,9,2,5].includes(r)){ sc += 0.15; why.unshift([`${c.q}：3rd を${c.q==='sus4'?'吊り上げた':'下げた'}宙づりの響き。次で元のコードに戻ると解決感`, 'alt']); } }
+  else if (['aug','M7♯5','m7♯5'].includes(c.q)){ if ([0,7,4].includes(r)){ sc += 0.15; why.unshift(['♯5（aug）：独特の浮遊感。5th が半音ずつ動く経過として使いやすい', 'alt']); } }
+  else if (QCX(c.q) >= 1 && !out){ sc += 0.2; why.unshift([`テンション・付加音（${qd(c.q)}）：機能は同じまま響きを豊かに`, 'tens']); }
+  if (!inKey(c.root) && why.length && !['sec','ttsub','ttsub2','pdim','pm'].includes(why[0][1]) && !BORROW.includes(tok)) why.unshift(['キー外の音を根音とするコード：借用・転調のような色が出る', 'pm']);
+  return {tok, chord: c, sc, why};
+}
+function suggestChords(slot){
+  const {res: base, prev} = baseSuggest(slot);
+  const pool = [];
+  for (let r=0;r<12;r++) for (const q of QPOOL) pool.push(scoreChordCand(mk((song.key + r)%12, q), prev, base));
+  pool.sort((a,b) => b.sc - a.sc);
+  // 転回形（ベースが順次進行になるもの）とハイブリッド（IV/V・IIm7/V）
+  const pb = prev ? (prev.bass ?? prev.root) : null;
+  for (const o of pool.slice(0, 40)){
+    const c = o.chord, iv = Q[c.q];
+    [1,2,3].forEach(k => { if (![3,4,7,10,11].includes(iv[k])) return; const bs = (c.root + iv[k]) % 12;
+      const step = pb === null ? 9 : Math.min((bs - pb + 12) % 12, (pb - bs + 12) % 12);
+      if (step >= 1 && step <= 2){ const cc = {...c, bass: bs}; pool.push({tok:o.tok, chord: cc, sc: o.sc + 0.15, why: [[`転回形：ベースが ${DEG[rel(pb)]}→${DEG[rel(bs)]} となめらかにつながる`, 'slash1'], ...o.why.slice(0,1)]}); } });
+  }
+  const V = (song.key + 7) % 12;
+  [['IV',''],['IIm','m7'],['IV','M7'],['♭VII','']].forEach(([t,q]) => { const c = fromToken(t); if (!c) return; const cc = {...mk(c.root, q || c.q), bass: V}; const o = scoreChordCand(mk(c.root, q || c.q), prev, base);
+    pool.push({tok: o.tok, chord: cc, sc: o.sc - 0.05, why: [[`ハイブリッドコード（${t}${q==='m7'?'7':q==='M7'?'Δ7':''}/V）：ベースは V で盛り上げつつ上は穏やか`, 'hybrid'], ...o.why.slice(0,1)]}); });
+  // 重複を除き、上位はそのまま、残りは条件を満たすものからランダムに
+  const seen = new Set(), uniq = [];
+  for (const o of pool.sort((a,b) => b.sc - a.sc)){ const k = chordName(o.chord); if (seen.has(k) || (prev && k === chordName(prev))) continue; seen.add(k); uniq.push(o); }
+  // 上位 4 つはコードの種類（ルート＋長短など）ごとに 1 つずつ。ランダム枠も同じルートは合わせて 2 つまで
+  const core = [], usedTok = new Set();
+  for (const o of uniq){ if (core.length >= 4) break; const k = o.tok; if (o.sc <= 0 || o.chord.bass != null || usedTok.has(k)) continue; usedTok.add(k); core.push(o); }
+  const floor = (core[core.length-1]?.sc ?? 0) - 2.2, rest = uniq.filter(o => !core.includes(o) && o.sc > floor);
+  const perRoot = {}; core.forEach(o => perRoot[o.chord.root] = (perRoot[o.chord.root]||0) + 1);
+  const rnd = rng32(hashStr(`${slot}|${prev ? chordName(prev) : '-'}|${ui.chordSeed || 0}`)), pick = [];
+  const want = Math.min(5, rest.length);
+  while (pick.length < want && rest.length){ const w = rest.map(o => (perRoot[o.chord.root]||0) >= 2 ? 0 : Math.exp((o.sc - floor - 2.2) * 0.9)), tot = w.reduce((x,y) => x+y, 0); if (!tot) break; let t = rnd()*tot, i = 0; while (i < w.length - 1 && (t -= w[i]) > 0) i++; perRoot[rest[i].chord.root] = (perRoot[rest[i].chord.root]||0) + 1; pick.push({...rest[i], rnd:true}); rest.splice(i,1); }
+  pick.sort((a,b) => b.sc - a.sc);
+  const out = [...core, ...pick];
+  out.total = uniq.filter(o => !core.includes(o) && o.sc > floor).length;
+  return out;
 }
 function variations(slot){
   const c = song.chords[slot]; if (!c) return [];
@@ -1215,8 +1291,8 @@ function assistHTML(){
     h += `</div>`;
     const sug = suggestChords(i);
     const tgt = c ? i + 1 : i;
-    h += `<h2>${c?'次に来ることが多いコード':'ここに来ることが多いコード'}</h2>`;
     const show = c ? sug : (i>0 ? suggestChords(i-1) : suggestChords(-1));
+    h += `<h2>${c?'次に来ることが多いコード':'ここに来ることが多いコード'}</h2><p class="muted" style="margin-top:-4px;font-size:12.5px">上位 4 つは点数順。🎲 の付いた候補は、条件に合う ${show.total||0} 種類（テンション・sus・aug・dim・キー外のルート・転回形・ハイブリッド）からランダムに選んでいます。<button data-reroll="1" style="margin-left:4px">🎲 別の候補</button></p>`;
     h += show.map((o,k) => candChord(o, c ? Math.min(i+1, nSlots()-1) : i, k, show[0].sc)).join('') || '<p class="muted">候補がありません。</p>';
     if (c){
       const v = variations(i);
@@ -1231,7 +1307,7 @@ function assistHTML(){
   return h;
 }
 function candChord(o, slot, k, top){
-  return `<div class="cand"><div><div class="t">${esc(chordName(o.chord))} <span class="muted">${esc(degName(o.chord))}</span> <span class="fn ${func(o.chord)}">${func(o.chord)==='X'?'?':func(o.chord)}</span></div></div><div class="acts"><button data-aud-c='${JSON.stringify(o.chord)}' title="試聴">▶</button><button data-put-at="${slot}" data-chord='${JSON.stringify(o.chord)}' title="追加">＋</button></div><div class="score" style="width:${Math.max(8,o.sc/top*100)}%"></div>${reasons(o.why)}</div>`;
+  return `<div class="cand"><div><div class="t">${esc(chordName(o.chord))} <span class="muted">${esc(degName(o.chord))}</span> <span class="fn ${func(o.chord)}">${func(o.chord)==='X'?'?':func(o.chord)}</span>${o.rnd?' <span title="ランダムに選ばれた候補">🎲</span>':''}</div></div><div class="acts"><button data-aud-c='${JSON.stringify(o.chord)}' title="試聴">▶</button><button data-put-at="${slot}" data-chord='${JSON.stringify(o.chord)}' title="追加">＋</button></div><div class="score" style="width:${Math.max(8,o.sc/top*100)}%"></div>${reasons(o.why)}</div>`;
 }
 function nextNotesHTML(){
   const sg = suggestNotes();
@@ -1933,6 +2009,7 @@ function onAction(e){
   const t = e.target.closest('button'); if (!t) return;
   const ds = t.dataset;
   if (ds.audC) { const c = JSON.parse(ds.audC); audition((tt,g)=>playChord(c,tt,0.8,g)); }
+  if (ds.reroll){ ui.chordSeed = (ui.chordSeed || 0) + 1; renderSide(); drawAnno(); return; }
   if (ds.putAt) { const slot = +ds.putAt; setChord(slot, JSON.parse(ds.chord)); }
   if (ds.repl && ui.sel?.type==='chord') setChord(ui.sel.slot, JSON.parse(ds.repl));
   if (ds.before && ui.sel?.type==='chord'){ const i = ui.sel.slot; if (i>0) { const keep = i; mutate(()=>{ song.chords[i-1] = JSON.parse(ds.before); ui.sel={type:'chord',slot:keep}; }); } }
