@@ -179,6 +179,22 @@ table.abbr code{font:600 13.5px ui-monospace,Menlo,monospace;white-space:nowrap}
 .cand .acts button{min-height:30px;padding:3px 9px}
 .cand ul{grid-column:1/-1;margin:0;padding-left:16px;font-size:13px}
 .cand li{margin:1px 0}
+.ccgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-bottom:8px}
+details.cc{border:1px solid var(--line);border-radius:10px;padding:6px 8px;position:relative;min-width:0}
+details.cc[open]{grid-column:1/-1}
+details.cc summary{list-style:none;display:flex;align-items:center;gap:6px;cursor:pointer;min-width:0}
+details.cc summary::-webkit-details-marker{display:none}
+details.cc summary::before{content:'▸';color:var(--sub);font-size:11px;flex:none}
+details.cc[open] summary::before{content:'▾'}
+details.cc .nm{font-weight:700;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+details.cc .dg{color:var(--sub);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1}
+details.cc .fn{flex:none}
+details.cc .acts{display:flex;gap:3px;flex:none}
+details.cc .acts button{min-height:26px;padding:1px 7px;font-size:12px}
+details.cc .score{margin-top:5px}
+details.cc ul{margin:4px 0 0;padding-left:16px;font-size:12.5px}
+.cchead{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.cchead h2{margin-bottom:6px}
 .score{height:4px;border-radius:2px;background:var(--acc);opacity:.7;grid-column:1/-1}
 a.src{color:inherit;text-decoration:underline dotted var(--sub);text-underline-offset:3px;cursor:help}
 a.src:hover{color:var(--acc);text-decoration-color:var(--acc)}
@@ -1291,9 +1307,10 @@ function assistHTML(){
     h += `</div>`;
     const sug = suggestChords(i);
     const tgt = c ? i + 1 : i;
-    const show = c ? sug : (i>0 ? suggestChords(i-1) : suggestChords(-1));
-    h += `<h2>${c?'次に来ることが多いコード':'ここに来ることが多いコード'}</h2><p class="muted" style="margin-top:-4px;font-size:12.5px">上位 4 つは点数順。🎲 の付いた候補は、条件に合う ${show.total||0} 種類（テンション・sus・aug・dim・キー外のルート・転回形・ハイブリッド）からランダムに選んでいます。<button data-reroll="1" style="margin-left:4px">🎲 別の候補</button></p>`;
-    h += show.map((o,k) => candChord(o, c ? Math.min(i+1, nSlots()-1) : i, k, show[0].sc)).join('') || '<p class="muted">候補がありません。</p>';
+    const show = c ? sug : (i>0 ? suggestChords(i-1) : suggestChords(-1)), at = c ? Math.min(i+1, nSlots()-1) : i, top = show[0]?.sc || 1;
+    const main = show.filter(o => !o.rnd), sp = show.filter(o => o.rnd);
+    h += `<h2>${c?'次に来ることが多いコード':'ここに来ることが多いコード'}</h2>` + (main.length ? `<div class="ccgrid">${main.map((o,k) => candChord(o, at, k, top)).join('')}</div>` : '<p class="muted">候補がありません。</p>');
+    if (sp.length) h += `<div class="cchead"><h2>特殊なコード</h2><button data-reroll="1" title="特殊なコードの候補をまとめて引き直します">🎲 一括更新</button></div><p class="muted" style="margin:-4px 0 6px;font-size:12px">テンション・sus・aug・dim・キー外のルート・転回形・ハイブリッドのうち条件に合う ${show.total||0} 種類から、ランダムに ${sp.length} つ選んでいます。各行をクリックすると理由が開きます。</p><div class="ccgrid">${sp.map((o,k) => candChord(o, at, k, top)).join('')}</div>`;
     if (c){
       const v = variations(i);
       if (v.length) h += `<h2>置き換え・バリエーション</h2>` + v.map(o => `<div class="cand"><div><div class="t">${esc(chordName(o.chord))} <span class="muted">${esc(degName(o.chord))}</span></div></div><div class="acts"><button data-aud-c='${JSON.stringify(o.chord)}'>▶</button><button data-${o.before?'before':'repl'}='${JSON.stringify(o.chord)}'>${o.before?'前に挟む':'置換'}</button></div>${reasons([o.why])}</div>`).join('');
@@ -1307,8 +1324,10 @@ function assistHTML(){
   return h;
 }
 function candChord(o, slot, k, top){
-  return `<div class="cand"><div><div class="t">${esc(chordName(o.chord))} <span class="muted">${esc(degName(o.chord))}</span> <span class="fn ${func(o.chord)}">${func(o.chord)==='X'?'?':func(o.chord)}</span>${o.rnd?' <span title="ランダムに選ばれた候補">🎲</span>':''}</div></div><div class="acts"><button data-aud-c='${JSON.stringify(o.chord)}' title="試聴">▶</button><button data-put-at="${slot}" data-chord='${JSON.stringify(o.chord)}' title="追加">＋</button></div><div class="score" style="width:${Math.max(8,o.sc/top*100)}%"></div>${reasons(o.why)}</div>`;
+  const f = func(o.chord);
+  return `<details class="cc"><summary><span class="nm">${esc(chordName(o.chord))}</span><span class="dg">${esc(degName(o.chord))}</span><span class="fn ${f}">${f==='X'?'?':f}</span></summary><div class="score" style="width:${Math.max(8,o.sc/top*100)}%"></div>${reasons(o.why)}<div class="acts" style="margin-top:6px"><button data-aud-c='${JSON.stringify(o.chord)}'>▶ 試聴</button><button data-put-at="${slot}" data-chord='${JSON.stringify(o.chord)}'>＋ 追加</button></div></details>`;
 }
+
 function nextNotesHTML(){
   const sg = suggestNotes();
   if (sg.s >= total()) return `<h2>次の音の候補</h2><p class="muted">曲の終わりに達しています。</p>`;
@@ -2120,6 +2139,7 @@ document.querySelectorAll('#tabs button').forEach(b => b.addEventListener('click
   tw.addEventListener('pointerup', e => { if (!sd) return; const dy = e.clientY - sd.y; if (sd.open && dy > 120 && sd.h - dy < window.innerHeight*0.3) document.body.classList.remove('sheet'); if (Math.abs(dy) < 6) document.body.classList.toggle('sheet'); sd = null; });
 }
 // 提案などを押したらシートを閉じて結果を見せる
+$('pane').addEventListener('toggle', e => { const d = e.target; if (!d.matches || !d.matches('details.cc') || !d.open) return; const b = d.querySelector('[data-aud-c]'); if (b) b.click(); }, true);
 $('pane').addEventListener('click', e => { if (!MOBILE) return; const b = e.target.closest('button'); if (b && (b.dataset.addN || b.dataset.putAt || b.dataset.repl || b.dataset.before || b.dataset.jump || b.dataset.exi || b.dataset.eri || b.id==='rgApply')) document.body.classList.remove('sheet'); });
 ui._lastW = window.innerWidth;
 window.addEventListener('resize', () => { clearTimeout(ui._lt); ui._lt = setTimeout(() => {
